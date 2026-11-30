@@ -346,10 +346,18 @@ def test_wap_is_the_simple_way_and_feeds_smaa(win, qtbot, tmp_path):
     assert r.weights[0] > r.weights[1] > r.weights[3] > r.weights[4] and r.weights[3] == pytest.approx(r.weights[2])
     assert (r.lo <= r.weights + 1e-12).all() and (r.weights <= r.hi + 1e-12).all()
     assert "ASI" in fam.status.text()
-    for k, row in (("regulation", 7), ("technology", 5), ("operations", 5), ("climate", 4)):
+    for k, row in (("regulation", 6), ("technology", 5), ("operations", 5), ("climate", 4)):
         w.place(k, row)                                         # three empty rows under money: very much more
     r2 = pri.results["families"]
     assert r2.z[0] == WAP.LEVELS["very"] and r2.weights[0] / r2.weights[1] > r.weights[0] / r.weights[1]
+    assert not pri.share_panel.isHidden() and pri.result_panel.isHidden()      # one question at a time
+    pri.next_btn.click()
+    assert pri.stage == 1 and fam.isHidden() and not pri.levels["money"].isHidden()
+    pri.go_stage(3)
+    assert not pri.result_panel.isHidden() and pri.details.isHidden() and pri.left_col.isHidden()
+    pri.details_btn.click()
+    assert not pri.details.isHidden()
+    pri.go_stage(0)
     lo, hi = pri.global_ranges()
     assert (lo <= pri.global_weights() + 1e-12).all() and (pri.global_weights() <= hi + 1e-12).all()
     assert pri.cmp.columnCount() == 5
@@ -378,4 +386,4 @@ def test_wap_is_the_simple_way_and_feeds_smaa(win, qtbot, tmp_path):
     win.open_project(pid)
     pri = win.project_view.priorities_step
     assert pri.is_wap() and pri.levels["families"].wap.rows == {"money": 0, "climate": 4, "technology": 5,
-                                                               "operations": 5, "regulation": 7}
+                                                               "operations": 5, "regulation": 6}

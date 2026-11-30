@@ -467,6 +467,7 @@ class HBarChart(AnimatedChart):
         self.percent = percent
         self.labels: list[str] = []
         self.series: list[tuple[str, str]] = []
+        self.bar_colors: list[str] | None = None            # one colour per bar (single series only)
         self._vals = Morph()
         self._top = Morph()
 
@@ -516,7 +517,8 @@ class HBarChart(AnimatedChart):
             for s, (_name, color) in enumerate(self.series):
                 w = max(vals[s, i], 0) / top * r.width()
                 g.setPen(Qt.PenStyle.NoPen)
-                g.setBrush(QColor(color))
+                own = self.bar_colors is not None and len(self.series) == 1 and i < len(self.bar_colors)
+                g.setBrush(QColor(self.bar_colors[i] if own else color))
                 g.drawRoundedRect(QRectF(x, yy + 6, w, self.ROW - 12), 3, 3)
                 x += w
             if self._t > 0.55:

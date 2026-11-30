@@ -177,6 +177,18 @@ QPushButton#MethodCard:hover, QPushButton#MethodCardMain:hover {{ border: 2px so
 #MethodFull {{ color: {p.muted}; font-size: 10pt; }}
 #MethodLevel {{ color: {p.faint}; font-size: 8pt; font-weight: 700; letter-spacing: 1.4px; }}
 #MethodLevelMain {{ color: {p.accent}; font-size: 8pt; font-weight: 700; letter-spacing: 1.4px; }}
+#MethodBadge {{ color: {p.accent_text}; background: {p.accent}; border-radius: 6px; padding: 3px 10px;
+    font-weight: 800; font-size: 10pt; letter-spacing: 1.5px; }}
+QPushButton#StepPill {{ border-radius: 14px; min-height: 16px; padding: 5px 16px; font-weight: 600; font-size: 9pt;
+    border: 1px solid {p.border}; background: {p.panel}; color: {p.faint}; }}
+QPushButton#StepPill[state="current"] {{ background: {p.accent}; color: {p.accent_text}; border: 1px solid {p.accent}; }}
+QPushButton#StepPill[state="done"] {{ color: {p.accent}; border: 1px solid {p.accent}; }}
+QPushButton#StepPill:hover {{ border: 1px solid {p.accent}; }}
+#StepLine {{ background: {p.border}; }}
+#StageQuestion {{ color: {p.text}; font-size: 16pt; font-weight: 700; padding: 4px 0 2px 2px; }}
+#StageSay {{ color: {p.muted}; font-size: 10.5pt; }}
+#InfoDot {{ color: {p.faint}; font-size: 13pt; padding-left: 4px; }}
+#InfoDot:hover {{ color: {p.accent}; }}
 /* ---------- first launch, accounts, tour (decision 0015) */
 #WelBrand {{ color: {p.muted}; font-size: 10pt; font-weight: 700; letter-spacing: 1.2px; }}
 #WelTitle {{ font-size: 30pt; font-weight: 700; color: {p.text}; }}

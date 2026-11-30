@@ -69,6 +69,15 @@ for advanced users, add WAP as the easy method, and show no charts until the use
 - Grigoroudis E., Siskos Y. (2010), Customer Satisfaction Evaluation, Springer (ASI).
 - Tervonen T., van Valkenhoef G., Baştürk N., Postmus D. (2013), Hit-And-Run enables efficient weight
   generation for simulation-based multiple criteria decision analysis, EJOR 224:552–559.
+8. **One question at a time** (30 Nov 2026; the author found the WAP page still "textbook": very minimal yet
+   dense, hard to engage with). With WAP the step is a short guided sequence with a stepper — families,
+   money, operations, result — showing one question and one ladder at a time, with back/next. Next to the
+   ladder a donut redraws (eased) on every move and one short line says what the answers mean
+   ("Money ≈ 1.7× Climate"). Cards carry their family colour, an icon and a large share; the words
+   between classes are chips on the axis. The result step shows the three heaviest criteria as tiles and
+   the weights coloured by family; ranges, ASI and the Entropy/CRITIC comparison sit under
+   "Details for advanced users", closed by default. Explanations are only in tooltips (ⓘ, cards, badge)
+   or read-more folds; the page lede was removed. BWM and AHP keep the full layout.
 
 ## Report layout (27 November 2026)
 The author found texts and tables overlapping in exported PDFs. Checked with worst cases (29 options,

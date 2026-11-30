@@ -16,6 +16,7 @@ from PySide6.QtWidgets import (
     QGridLayout,
     QHBoxLayout,
     QHeaderView,
+    QPushButton,
     QTableWidget,
     QTableWidgetItem,
     QToolButton,
@@ -32,7 +33,7 @@ from ..charts import HBarChart, Switchable
 from ..judgement import ClickScale, PairMatrix, WeightBar, ratio
 from ..maps import FAMILY_COLORS, RED
 from ..radar import ProfileRadar
-from ..wap_input import LEVEL_OF, MethodChooser, WapBlock
+from ..wap_input import LEVEL_OF, MethodChooser, ShareDonut, Stepper, TopTiles, WapBlock, compare_sentence, item_color
 from ..widgets import Panel, ReadMore, TrLabel, label
 from .base import Page
 from .position import Choice
@@ -321,7 +322,7 @@ class Level(Panel):
 
 class StepPriorities(Page):
     title_key = "step.4.q"
-    lede_key = "step.4.lede"
+    lede_key = ""                                       # few words on screen; the how-to is in the ⓘ
     title_style = ("Question", "QuestionLede")
 
     changed = Signal()
@@ -336,24 +337,44 @@ class StepPriorities(Page):
         self.chooser_panel.body.addWidget(self.chooser)
         self.lay.addWidget(self.chooser_panel)
 
-        self.top_bar = QWidget()
-        tv = QVBoxLayout(self.top_bar)
-        tv.setContentsMargins(0, 0, 0, 0)
-        top = QHBoxLayout()
-        top.addWidget(TrLabel("pri.method", "SectionTitle"))
+        self.top_bar = QWidget()                           # the method in use, and a way back to the cards
+        top = QHBoxLayout(self.top_bar)
+        top.setContentsMargins(0, 0, 0, 0)
+        top.setSpacing(10)
         self.method = Choice([("wap", "pri.method.wap"), ("bwm", "pri.method.bwm"), ("ahp", "pri.method.ahp")])
-        top.addWidget(self.method)
-        top.addSpacing(10)
+        self.method.hide()                                  # kept for the method state; the cards choose
+        self.method_badge = label("", "MethodBadge")
+        top.addWidget(self.method_badge)
         self.method_tag = label("", "Faint")
         top.addWidget(self.method_tag)
         top.addStretch(1)
-        tv.addLayout(top)
-        tv.addWidget(ReadMore("pri.method.more"))
+        self.change_btn = QPushButton()
+        self.change_btn.setObjectName("Ghost")
+        self.change_btn.setCursor(Qt.CursorShape.PointingHandCursor)
+        self.change_btn.clicked.connect(lambda: self._method(None))
+        top.addWidget(self.change_btn)
         self.lay.addWidget(self.top_bar)
+
+        # WAP asks one question at a time (decision 0016-8)
+        self.stage, self.seen = 0, {0}
+        self.stepper = Stepper(["pri.stage.families", "pri.stage.money", "pri.stage.operations", "pri.stage.result"])
+        self.stepper.go.connect(self.go_stage)
+        self.lay.addWidget(self.stepper)
 
         row = QHBoxLayout()
         row.setSpacing(16)
         left = QVBoxLayout()
+        qrow = QHBoxLayout()
+        self.stage_q = label("", "StageQuestion")
+        qrow.addWidget(self.stage_q)
+        self.info = label("ⓘ", "InfoDot")
+        self.info.setCursor(Qt.CursorShape.WhatsThisCursor)
+        qrow.addWidget(self.info)
+        qrow.addStretch(1)
+        self.stage_head = QWidget()
+        self.stage_head.setLayout(qrow)
+        qrow.setContentsMargins(0, 0, 0, 0)
+        left.addWidget(self.stage_head)
         self.levels = {k: Level(k, items) for k, items in LEVELS.items()}
         for lv in self.levels.values():
             left.addWidget(lv)
@@ -363,12 +384,38 @@ class StepPriorities(Page):
         lw.setLayout(left)
         row.addWidget(lw, 3)
 
+        right = QVBoxLayout()
+        right.setSpacing(16)
+        self.share_panel = Panel("pri.share")               # WAP: the shares, live
+        self.donut = ShareDonut()
+        self.share_panel.body.addWidget(self.donut)
+        self.say = label("", "StageSay", wrap=True)
+        self.share_panel.body.addWidget(self.say)
+        self.share_panel.body.addStretch(1)
+        right.addWidget(self.share_panel)
+
         rp = Panel("pri.result")
+        self.result_panel = rp
+        self.summary = label("", "StageQuestion", wrap=True)
+        rp.body.addWidget(self.summary)
+        self.tiles = TopTiles()
+        rp.body.addWidget(self.tiles)
         self.chart = HBarChart()
         self.radar = ProfileRadar(grid=False, min_h=380)
         self.chart_views = Switchable([("▤", tr("view.bars"), self.chart), ("◎", tr("view.radar.simple"), self.radar)])
         rp.body.addWidget(self.chart_views)
-        rp.body.addWidget(TrLabel("pri.compare", "SectionTitle"))
+        self.details_btn = QPushButton()
+        self.details_btn.setObjectName("Link")
+        self.details_btn.setCursor(Qt.CursorShape.PointingHandCursor)
+        self.details_btn.clicked.connect(lambda: self.show_details(self.details.isHidden()))
+        rp.body.addWidget(self.details_btn, 0, Qt.AlignmentFlag.AlignLeft)
+        self.details = QWidget()
+        dl = QVBoxLayout(self.details)
+        dl.setContentsMargins(0, 0, 0, 0)
+        dl.setSpacing(10)
+        self.stability = label("", "Muted", wrap=True)
+        dl.addWidget(self.stability)
+        dl.addWidget(TrLabel("pri.compare", "SectionTitle"))
         self.cmp = QTableWidget(len(C.CRITERIA), 4)
         self.cmp.setObjectName("Ledger")
         self.cmp.verticalHeader().setVisible(False)
@@ -376,14 +423,36 @@ class StepPriorities(Page):
         self.cmp.horizontalHeader().setSectionResizeMode(0, QHeaderView.ResizeMode.Stretch)
         self.cmp.setEditTriggers(QTableWidget.EditTrigger.NoEditTriggers)
         self.cmp.setMinimumHeight(320)
-        rp.body.addWidget(self.cmp)
-        rp.body.addWidget(ReadMore("pri.compare.more"))
+        dl.addWidget(self.cmp)
+        dl.addWidget(ReadMore("pri.compare.more"))
+        dl.addWidget(ReadMore("pri.method.more"))
+        rp.body.addWidget(self.details)
         rp.body.addStretch(1)
-        row.addWidget(rp, 2)
+        right.addWidget(rp)
+        right.addStretch(1)
+        rw = QWidget()
+        rw.setLayout(right)
+        right.setContentsMargins(0, 0, 0, 0)
+        row.addWidget(rw, 2)
+        self.left_col, self.right_col = lw, rw
         self.work = QWidget()
         self.work.setLayout(row)
         row.setContentsMargins(0, 0, 0, 0)
         self.lay.addWidget(self.work)
+
+        self.nav = QWidget()                                # WAP: back / next
+        nv = QHBoxLayout(self.nav)
+        nv.setContentsMargins(0, 4, 0, 0)
+        self.back_btn, self.next_btn = QPushButton(), QPushButton()
+        self.back_btn.setObjectName("Ghost")
+        self.next_btn.setObjectName("Primary")
+        for b, d in ((self.back_btn, -1), (self.next_btn, 1)):
+            b.setCursor(Qt.CursorShape.PointingHandCursor)
+            b.clicked.connect(lambda _=False, d=d: self.go_stage(self.stage + d))
+        nv.addWidget(self.back_btn)
+        nv.addStretch(1)
+        nv.addWidget(self.next_btn)
+        self.lay.addWidget(self.nav)
         self.lay.addStretch(1)
 
         self.method.picked.connect(self._method)
@@ -405,11 +474,78 @@ class StepPriorities(Page):
 
     def _show_chosen(self) -> None:
         on = self.chosen is not None
+        wap = self.chosen == "wap"
         self.chooser_panel.setVisible(not on)
         self.top_bar.setVisible(on)
         self.work.setVisible(on)
-        self.method_tag.setText(tr(f"pri.full.{self.chosen}") + " · " + tr(f"pri.level_of.{LEVEL_OF[self.chosen]}")
-                                if on else "")
+        self.method_badge.setText(self.chosen.upper() if on else "")
+        self.method_badge.setToolTip(tr(f"pri.full.{self.chosen}") if on else "")
+        self.method_tag.setText(tr(f"pri.level_of.{LEVEL_OF[self.chosen]}") if on else "")
+        self.change_btn.setText(tr("pri.change"))
+        self.stepper.setVisible(on and wap)
+        self.nav.setVisible(on and wap)
+        self.stage_head.setVisible(on and wap and self.stage < 3)
+        self.info.setToolTip(tr("pri.wap.how") + "<br><br>" + tr("pri.tip.hover"))
+        self.share_panel.setVisible(on and wap and self.stage < 3)
+        self.result_panel.setVisible(not wap or self.stage == 3)
+        self.left_col.setVisible(not wap or self.stage < 3)
+        for i, lv in enumerate(self.levels.values()):
+            lv.setVisible(not wap or i == self.stage)
+            lv.title.setVisible(not wap)
+            lv.status.setVisible(not wap)
+        self.summary.setVisible(wap)
+        self.tiles.setVisible(wap)
+        self.details_btn.setVisible(wap)
+        if not wap:
+            self.details.show()
+        self.stepper.set_state(self.stage, self.seen)
+        if wap and self.stage < 3:
+            self.stage_q.setText(tr(f"pri.stage.q.{list(LEVELS)[self.stage]}"))
+        self.back_btn.setText("← " + tr("pri.back"))
+        self.back_btn.setVisible(self.stage > 0)
+        self.next_btn.setText(tr("pri.next") + " →")
+        self.next_btn.setVisible(self.stage < 3)
+        self._details_label()
+
+    def go_stage(self, i: int) -> None:
+        self.stage = int(min(max(i, 0), 3))
+        self.seen.add(self.stage)
+        self.seen |= set(range(self.stage))
+        if self.stage == 3:
+            self.show_details(False)
+        self._show_chosen()
+        self._show_share()
+
+    def show_details(self, on: bool) -> None:
+        self.details.setVisible(on)
+        self._details_label()
+
+    def _details_label(self) -> None:
+        self.details_btn.setText(("▾  " if not self.details.isHidden() else "▸  ") + tr("pri.details"))
+
+    def _show_share(self) -> None:
+        """WAP: the donut, legend and sentence of the question on screen."""
+        if self.chosen != "wap" or self.stage >= 3 or not self.results:
+            return
+        key = list(LEVELS)[self.stage]
+        items, res = LEVELS[key], self.results[key]
+        names = [item_name(k) for k in items]
+        colors = [item_color(k) for k in items]
+        self.donut.set_data(names, res.weights, colors)
+        self.say.setText(compare_sentence(items, res, item_name))
+
+    def _show_summary(self) -> None:
+        """WAP, last step: the three criteria that weigh most, and how stable the answers are."""
+        w = np.asarray(self.weights)
+        top = np.argsort(-w, kind="stable")[:3]
+        self.summary.setText(tr("pri.summary"))
+        self.tiles.set_data([(C.CRITERIA[i].key, tr(f"crit.{C.CRITERIA[i].key}"), float(w[i])) for i in top])
+        self.chart.bar_colors = [item_color(c.key) for c in C.CRITERIA] if self.chosen == "wap" else None
+        if all(isinstance(self.results.get(k), WAP.WapResult) for k in LEVELS):
+            self.stability.setText(tr("pri.stability", **{k[0]: num(self.results[k].asi, 2) for k in LEVELS}))
+            self.stability.show()
+        else:
+            self.stability.hide()
 
     def update_hints(self) -> None:
         """The spread of the shortlist on each item, shown as a tooltip on its name (swing weighting)."""
@@ -448,6 +584,8 @@ class StepPriorities(Page):
         self.chart.set_data([tr(f"crit.{c.key}") for c in C.CRITERIA], [("", list(self.weights), p.accent)])
         self._data_weights(self.options.alternatives())
         self.draw_radar()
+        self._show_share()
+        self._show_summary()
         self.changed.emit()
 
     def draw_radar(self) -> None:
@@ -542,13 +680,17 @@ class StepPriorities(Page):
                     block.restore(saved)
                 else:
                     block.reset()                           # a new project starts from scratch
+        self.stage, self.seen = 0, {0}
         # projects saved before decision 0016 always used a method (BWM unless they picked AHP)
         self._method(d.get("method", "bwm" if d.get("bwm") else None))
 
     def on_language(self) -> None:
         self.method.retranslate()
         self.chooser.retranslate()
+        self.stepper.retranslate()
         self._show_chosen()
+        self._show_share()
+        self._show_summary()
         for lv in self.levels.values():
             lv.wap.retranslate()
             lv.bwm.retranslate()
