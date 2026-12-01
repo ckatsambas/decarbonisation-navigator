@@ -21,12 +21,13 @@ from ..i18n import num, pct
 from . import theme
 from .charts import AnimatedChart, Morph, with_alpha
 
-RED = "#D23B2E"
-# soft, distinguishable colours for the other options (light and dark themes); grey for "do nothing"
-OPTION_COLORS = ["#4C8DB8", "#4FA88A", "#8E7CC3", "#D9A441", "#C77DA0", "#7A9E4F", "#5BB0C9", "#B5835A"]
-REFERENCE = "#9AA5AE"
-FAMILY_COLORS = {"money": "#D9A441", "climate": "#4FA88A", "technology": "#8E7CC3", "operations": "#4C8DB8",
-                 "regulation": "#C77DA0"}
+RED = "#C2493A"                        # buoy red: the option that comes first
+# the categorical set (both themes): harbour blue, seagrass, slate lilac, brass, rose, kelp, shallow-water
+# cyan, driftwood; grey for "do nothing"
+OPTION_COLORS = ["#4A82A8", "#5A9C7C", "#8379B0", "#C79A45", "#B8728A", "#7C9A55", "#5FA9BE", "#A9805A"]
+REFERENCE = "#98A3AB"
+FAMILY_COLORS = {"money": "#C79A45", "climate": "#5A9C7C", "technology": "#8379B0", "operations": "#4A82A8",
+                 "regulation": "#B8728A"}
 
 
 def option_colors(keys: list[str], best: str | None, reference: str) -> list[str]:

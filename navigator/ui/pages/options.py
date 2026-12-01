@@ -361,7 +361,7 @@ class StepOptions(Page):
             return
         r = self.rows[i]
         m = r.m
-        self.d_group.setText(theme.upper(tr(f"group.{m.group}")))
+        self.d_group.setText(tr(f"group.{m.group}"))
         self.d_title.setText(pick(m.name))
         self.d_how.setText(pick(m.how))
         self.d_badge.setVisible(m.status != "verified")

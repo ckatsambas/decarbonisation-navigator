@@ -186,10 +186,10 @@ class Ladder(AnimatedChart):
         g.setFont(theme.ui_font(7.5, QFont.Weight.Bold))
         g.setPen(QColor(p.accent))
         g.drawText(QRectF(0, self.PAD, ax - 12, 16), right | Qt.AlignmentFlag.AlignVCenter,
-                   theme.upper(tr("pri.wap.more")))
+                   tr("pri.wap.more"))
         g.setPen(theme.c("faint"))
         g.drawText(QRectF(0, self.row_top(self.n_rows) - 18, ax - 12, 16), right | Qt.AlignmentFlag.AlignVCenter,
-                   theme.upper(tr("pri.wap.less")))
+                   tr("pri.wap.less"))
         rows_used = sorted(used)                             # each step between two classes, as a word
         for a, b in zip(rows_used, rows_used[1:], strict=False):
             word = WAP.GAP_LEVELS[min(b - a - 1, len(WAP.GAP_LEVELS) - 1)]
@@ -564,5 +564,5 @@ class MethodChooser(QWidget):
     def retranslate(self) -> None:
         for k, (_b, _short, full, level) in self.cards.items():
             full.setText(tr(f"pri.full.{k}"))
-            level.setText(theme.upper(tr(f"pri.level_of.{LEVEL_OF[k]}")))
+            level.setText(tr(f"pri.level_of.{LEVEL_OF[k]}"))
 

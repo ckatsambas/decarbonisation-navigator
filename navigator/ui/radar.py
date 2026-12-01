@@ -30,8 +30,7 @@ from PySide6.QtWidgets import QToolTip
 from ..i18n import pct
 from . import anim, theme
 from .charts import AnimatedChart, Morph, nice_step, with_alpha
-
-RED = "#D23B2E"
+from .maps import RED
 
 
 def spoke(i: int, n: int) -> float:

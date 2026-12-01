@@ -26,9 +26,9 @@ from .data import ReportData, Table  # noqa: E402
 A4 = (8.27, 11.69)
 PAGE_W_PT, PAGE_H_PT = A4[0] * 72, A4[1] * 72
 LEFT, RIGHT, TOP, BOTTOM = 0.07, 0.93, 0.92, 0.065
-INK, MUTED, FAINT, GRID = "#13283A", "#56677A", "#97A3AE", "#E8E2D6"
-ACCENT, RED, ETS, FUELEU, IMO = "#0F6E78", "#D23B2E", "#2F6FA8", "#2A9D8F", "#6A55A8"
-SOFT = ["#4C8DB8", "#4FA88A", "#8E7CC3", "#D9A441", "#C77DA0", "#7A9E4F", "#5BB0C9", "#B5835A"]
+INK, MUTED, FAINT, GRID = "#18324A", "#546A7C", "#929FA8", "#E6DECE"
+ACCENT, RED, ETS, FUELEU, IMO = "#1F6F78", "#C2493A", "#3A6E9C", "#2F8C80", "#6E5F9E"
+SOFT = ["#4A82A8", "#5A9C7C", "#8379B0", "#C79A45", "#B8728A", "#7C9A55", "#5FA9BE", "#A9805A"]
 FONT = "DejaVu Sans"
 SMAA_MAX = 12                         # options shown in the rank-acceptability chart
 plt.rcParams.update({"font.family": FONT, "font.size": 8.5, "axes.edgecolor": FAINT,
@@ -255,9 +255,9 @@ def table(doc: Doc, fig, y: float, t: Table, size: float = 7.5, col_widths=None,
                 cell._loc = "left"
             if rr == 0:
                 cell.set_text_props(color=MUTED, fontweight="bold")
-                cell.set_facecolor("#F4F1EA")
+                cell.set_facecolor("#F3EDE1")
             elif rr % 2 == 0:
-                cell.set_facecolor("#FBFAF6")
+                cell.set_facecolor("#FBF7EF")
         y -= used
         i += len(chunk)
         if i >= len(rows):

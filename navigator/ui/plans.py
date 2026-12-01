@@ -22,12 +22,13 @@ from ..engine.plan import Plan
 from ..i18n import eur_short, language, num, pick, tr
 from . import theme
 from .charts import AnimatedChart, Morph, money_tick, nice_range, with_alpha
-from .maps import FAMILY_COLORS, RED, mix
+from .maps import OPTION_COLORS, RED, mix
 from .widgets import Panel, ReadMore, TrLabel, amp, label
 
 LETTERS = {"el": "ΑΒΓΔΕΖΗΘΙΚ", "en": "ABCDEFGHIJ"}
-GROUP_COLOR = {"operation": FAMILY_COLORS["operations"], "hull": "#4FA88A", "propulsion": "#5BB0C9",
-               "machinery": "#8E7CC3", "wind": "#7A9E4F", "fuel": "#D9A441", "capture": "#C77DA0"}
+GROUP_COLOR = {"operation": OPTION_COLORS[0], "hull": OPTION_COLORS[1], "propulsion": OPTION_COLORS[6],
+               "machinery": OPTION_COLORS[2], "wind": OPTION_COLORS[5], "fuel": OPTION_COLORS[3],
+               "capture": OPTION_COLORS[4]}
 
 
 def letter(i: int) -> str:

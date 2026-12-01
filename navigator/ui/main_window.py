@@ -8,8 +8,10 @@ from PySide6.QtGui import QActionGroup
 from PySide6.QtWidgets import (
     QApplication,
     QButtonGroup,
+    QCheckBox,
     QFrame,
     QGraphicsOpacityEffect,
+    QGridLayout,
     QHBoxLayout,
     QInputDialog,
     QLabel,
@@ -320,35 +322,15 @@ class MainWindow(QMainWindow):
         self.saved_label = label("", "Saved")
         h.addWidget(self.saved_label)
         h.addStretch(1)
-        # right: scope (project only), language, theme
-        self.view_box = QWidget()
-        vb = QHBoxLayout(self.view_box)
-        vb.setContentsMargins(0, 0, 0, 0)
-        vb.setSpacing(8)
-        self.view_label = TrLabel("top.view", "TopLabel")
-        vb.addWidget(self.view_label)
-        self.view_switch = Segmented([("eu", "EU"), ("ww", "WW")], self.state.view, self.state.set_view, small=True)
-        vb.addWidget(self.view_switch)
-        h.addWidget(self.view_box)
-        h.addSpacing(14)
-        self.lang_switch = Segmented([("el", "ΕΛ"), ("en", "EN")], i18n.language(), i18n.set_language, small=True)
-        h.addWidget(self.lang_switch)
-        h.addSpacing(8)
-        self.theme_switch = Segmented([("light", "☀"), ("dark", "☾")], theme.current().name, self.set_theme, small=True)
-        h.addWidget(self.theme_switch)
-        h.addSpacing(8)
-        self.anim_btn = QToolButton()
-        self.anim_btn.setObjectName("AnimToggle")
-        self.anim_btn.setText("\u2726")
-        self.anim_btn.setCheckable(True)
-        on = self.settings.value("animations", "1") != "0"
-        anim.set_enabled(on and anim.enabled())
-        self.anim_btn.setChecked(anim.enabled())
-        self.anim_btn.toggled.connect(self.set_animations)
-        h.addWidget(self.anim_btn)
-        self.version = label(f"v{__version__}", "TopLabel")
-        h.addWidget(self.version)
+        # right: settings (scope, language, appearance, motion, version), help, account
+        self.settings_btn = QToolButton()
+        self.settings_btn.setObjectName("HelpChip")
+        self.settings_btn.setText("\u2699")
+        self.settings_btn.setCursor(Qt.CursorShape.PointingHandCursor)
+        self.settings_btn.clicked.connect(self.show_settings)
+        h.addWidget(self.settings_btn)
         h.addSpacing(6)
+        self._settings_panel()
         self.help_btn = QToolButton()                      # always there: tour, terms, about
         self.help_btn.setObjectName("HelpChip")
         self.help_btn.setText("?")
@@ -363,11 +345,67 @@ class MainWindow(QMainWindow):
         h.addWidget(self.account_btn)
         return bar
 
+    def _settings_panel(self) -> None:
+        """The settings popup under the gear: scope (in a project), language, appearance, motion, version."""
+        self.settings_pop = QFrame(self, Qt.WindowType.Popup)
+        self.settings_pop.setObjectName("SettingsPop")
+        g = QGridLayout(self.settings_pop)
+        g.setContentsMargins(18, 16, 18, 14)
+        g.setHorizontalSpacing(18)
+        g.setVerticalSpacing(12)
+        self.settings_title = TrLabel("set.title", "PanelTitle")
+        g.addWidget(self.settings_title, 0, 0, 1, 2)
+        self.view_label = TrLabel("top.view", "SettingLabel")
+        self.view_switch = Segmented([("eu", "EU"), ("ww", "WW")], self.state.view, self.state.set_view, small=True)
+        self.view_box = QWidget()                          # the scope row; shown only inside a project
+        vb = QHBoxLayout(self.view_box)
+        vb.setContentsMargins(0, 0, 0, 0)
+        vb.addWidget(self.view_switch)
+        vb.addStretch(1)
+        self.lang_label = TrLabel("wel.lang", "SettingLabel")
+        self.lang_switch = Segmented([("el", "Ελληνικά"), ("en", "English")], i18n.language(), i18n.set_language,
+                                     small=True)
+        self.theme_label = TrLabel("wel.theme", "SettingLabel")
+        self.theme_switch = Segmented([("light", "\u2600"), ("dark", "\u263E")], theme.current().name,
+                                      self.set_theme, small=True)
+        for seg in (self.view_switch, self.lang_switch, self.theme_switch):
+            for btn in seg.buttons.values():               # room for the bold checked text
+                btn.setMinimumWidth(btn.fontMetrics().horizontalAdvance(btn.text()) + 34)
+        self.anim_label = TrLabel("top.anim", "SettingLabel")
+        self.anim_btn = QCheckBox()
+        on = self.settings.value("animations", "1") != "0"
+        anim.set_enabled(on and anim.enabled())
+        self.anim_btn.setChecked(anim.enabled())
+        self.anim_btn.toggled.connect(self.set_animations)
+        rows = [(self.view_label, self.view_box), (self.lang_label, self.lang_switch),
+                (self.theme_label, self.theme_switch), (self.anim_label, self.anim_btn)]
+        for r, (lab, w) in enumerate(rows, start=1):
+            g.addWidget(lab, r, 0, Qt.AlignmentFlag.AlignVCenter)
+            g.addWidget(w, r, 1, Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter)
+        line = QFrame()
+        line.setObjectName("Rule")
+        line.setFixedHeight(1)
+        g.addWidget(line, len(rows) + 1, 0, 1, 2)
+        self.version = label("", "SettingVersion")
+        g.addWidget(self.version, len(rows) + 2, 0, 1, 2)
+
+    def show_settings(self) -> None:
+        in_project = self.stack.currentWidget() is self.project_view
+        self.view_label.setVisible(in_project)
+        self.view_box.setVisible(in_project)
+        self.settings_pop.adjustSize()
+        b = self.settings_btn
+        pos = b.mapToGlobal(b.rect().bottomRight())
+        self.settings_pop.move(pos.x() - self.settings_pop.width(), pos.y() + 6)
+        self.settings_pop.show()
+
     # ------------------------------------------------------------------ screens
     def _in_project(self, on: bool) -> None:
         self.brand.setVisible(not on)
-        for w in (self.back_btn, self.name_edit, self.saved_label, self.view_box):
+        for w in (self.back_btn, self.name_edit, self.saved_label):
             w.setVisible(on)
+        self.view_box.setVisible(on)
+        self.view_label.setVisible(on)
 
     def show_lobby(self) -> None:
         if self.stack.currentWidget() is self.project_view:
@@ -412,7 +450,10 @@ class MainWindow(QMainWindow):
             self._save_prefs()
 
     def retranslate(self) -> None:
-        self.anim_btn.setToolTip(tr("top.anim"))
+        self.settings_btn.setToolTip(tr("set.title"))
+        self.version.setText(tr("set.version", v=__version__))
+        for w in (self.settings_title, self.lang_label, self.theme_label, self.anim_label):
+            w.retranslate()
         self.settings.setValue("language", i18n.language())
         self.setWindowTitle(tr("app.name"))
         for w in (self.wordmark, self.tagline, self.view_label):

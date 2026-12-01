@@ -113,7 +113,7 @@ class Lobby(QScrollArea):
         outer.addWidget(col, 12)
         outer.addStretch(1)
 
-        v.addWidget(TrLabel("lobby.eyebrow", "Eyebrow"))
+        # no eyebrow: the wordmark above already names the app (decision 0017)
         hero = TrLabel("lobby.hero", "Hero", wrap=True)
         hero.setMaximumWidth(820)
         v.addWidget(hero)

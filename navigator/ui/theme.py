@@ -1,7 +1,9 @@
 """Visual identity: nautical chart.
 
-'Chart' (light, default): warm chart-paper background, navy ink, sea-teal accent, soft depth
-contours. 'Night bridge' (dark): the same chart under a bridge's night lighting.
+'Chart' (light, default): beige chart paper, navy ink, sea-teal accent, buoy red for the chosen option.
+'Night bridge' (dark): the same chart under a bridge's night lighting, sea-glass accent and lamp amber.
+One palette per mode; every colour in the interface comes from it or from the categorical set in
+`maps` (decision 0017).
 Semantic colours always mean the same thing (good / warning / cost), and the regimes keep fixed
 colours across every chart: EU ETS = blue, FuelEU = green-teal, IMO = violet.
 See docs/decisions/0006-guided-interface.md.
@@ -37,19 +39,19 @@ class Palette:
     shallow: str          # tint for highlighted areas (like shallow water on a chart)
 
 
-CHART = Palette(
-    name="light", bg="#F4F1EA", sidebar="#ECE7DC", panel="#FFFDF8", panel_alt="#F1EDE4",
-    border="#DDD6C8", text="#13283A", muted="#56677A", faint="#97A3AE",
-    accent="#0F6E78", accent_text="#FFFFFF", good="#2E7D4F", warn="#A36A00", bad="#B3472F",
-    grid="#E8E2D6", ets="#2F6FA8", fueleu="#2A9D8F", imo="#6A55A8",
-    contour="#D3E2E2", shallow="#E3EFEE")
+CHART = Palette(                       # chart paper: beige, navy ink, sea teal, buoy red
+    name="light", bg="#EFE8DA", sidebar="#E7DFCE", panel="#FBF7EF", panel_alt="#F3EDE1",
+    border="#DCD2BF", text="#18324A", muted="#546A7C", faint="#929FA8",
+    accent="#1F6F78", accent_text="#FFFFFF", good="#3E7D57", warn="#A8741C", bad="#B5523B",
+    grid="#E6DECE", ets="#3A6E9C", fueleu="#2F8C80", imo="#6E5F9E",
+    contour="#D3DFDA", shallow="#E2ECE6")
 
-NIGHT = Palette(
-    name="dark", bg="#0A1622", sidebar="#08121C", panel="#0F2030", panel_alt="#14293B",
-    border="#22394D", text="#DCE7EE", muted="#8EA3B3", faint="#587287",
-    accent="#46C2B8", accent_text="#06141C", good="#7CC68D", warn="#E9B44C", bad="#E5806B",
-    grid="#16293A", ets="#6FA8DC", fueleu="#5CC9A7", imo="#A99BE0",
-    contour="#13283A", shallow="#102536")
+NIGHT = Palette(                       # the bridge at night: deep navy, sea-glass, lamp amber
+    name="dark", bg="#0E1A27", sidebar="#0B1520", panel="#15263A", panel_alt="#1B2F45",
+    border="#284159", text="#DCE6EC", muted="#93A7B6", faint="#5F778B",
+    accent="#6FB7B0", accent_text="#0B1A22", good="#86C49A", warn="#E0B15C", bad="#E08A72",
+    grid="#1C3046", ets="#7FAAD6", fueleu="#6CC2AE", imo="#A89BD8",
+    contour="#162A3D", shallow="#17303F")
 
 PALETTES = {p.name: p for p in (CHART, NIGHT)}
 DEFAULT = CHART
@@ -96,8 +98,8 @@ QMainWindow, #Content, #Lobby, #ProjectBody {{ background: {p.bg}; }}
 /* ---------- top bar */
 #TopBar {{ background: {p.panel}; border-bottom: 1px solid {p.border}; }}
 #Wordmark {{ font-size: 11pt; font-weight: 700; letter-spacing: 0.3px; }}
-#WordmarkSub {{ color: {p.muted}; font-size: 7.5pt; letter-spacing: 1.4px; }}
-#TopLabel {{ color: {p.faint}; font-size: 8pt; letter-spacing: 1px; }}
+#WordmarkSub {{ color: {p.muted}; font-size: 8pt; }}
+#TopLabel {{ color: {p.faint}; font-size: 8.5pt; }}
 QPushButton#Back {{ background: transparent; border: none; color: {p.muted}; padding: 4px 6px; font-size: 10pt; }}
 QPushButton#Back:hover {{ color: {p.accent}; }}
 QLineEdit#ProjectName {{ background: transparent; border: 1px solid transparent; font-size: 12pt; font-weight: 600;
@@ -107,16 +109,16 @@ QLineEdit#ProjectName:focus {{ border: 1px solid {p.accent}; background: {p.pane
 #Saved {{ color: {p.faint}; font-size: 8.5pt; }}
 
 /* ---------- lobby */
-#Eyebrow {{ color: {p.accent}; font-size: 8.5pt; font-weight: 700; letter-spacing: 2px; }}
+#Eyebrow {{ color: {p.accent}; font-size: 9.5pt; font-weight: 600; }}
 #Hero {{ font-size: 26pt; font-weight: 700; }}
 #HeroLede {{ color: {p.muted}; font-size: 11.5pt; }}
-#SectionTitle {{ color: {p.muted}; font-size: 8.5pt; font-weight: 700; letter-spacing: 1.6px; }}
+#SectionTitle {{ color: {p.text}; font-size: 10pt; font-weight: 600; }}
 QFrame#Card {{ background: {p.panel}; border: 1px solid {p.border}; border-radius: 10px; }}
 QFrame#Card:hover {{ border: 1px solid {p.accent}; }}
 #CardTitle {{ font-size: 12.5pt; font-weight: 600; }}
 #CardMeta {{ color: {p.muted}; font-size: 9pt; }}
 #CardValue {{ font-size: 15pt; font-weight: 600; color: {p.accent}; }}
-#CardValueLabel {{ color: {p.faint}; font-size: 7.5pt; font-weight: 700; letter-spacing: 1.2px; }}
+#CardValueLabel {{ color: {p.muted}; font-size: 8.5pt; }}
 QFrame#NewCard {{ background: {p.shallow}; border: 1px dashed {p.accent}; border-radius: 10px; }}
 QFrame#NewCard:hover {{ background: {p.panel}; }}
 #NewCardTitle {{ font-size: 13pt; font-weight: 600; color: {p.accent}; }}
@@ -136,7 +138,7 @@ QPushButton#Link:hover {{ text-decoration: underline; }}
 #Sentence {{ font-size: 11.5pt; background: {p.shallow}; border-left: 3px solid {p.accent}; border-radius: 4px;
   padding: 12px 16px; }}
 #BigNumber {{ font-size: 22pt; font-weight: 700; }}
-#BigLabel {{ color: {p.muted}; font-size: 8pt; font-weight: 700; letter-spacing: 1.3px; }}
+#BigLabel {{ color: {p.muted}; font-size: 9pt; font-weight: 600; }}
 #BigSub {{ color: {p.faint}; font-size: 8.5pt; }}
 #Upcoming {{ background: {p.panel}; border: 1px solid {p.border}; border-radius: 10px; padding: 26px; }}
 #Badge {{ color: {p.accent}; background: {p.shallow}; border-radius: 9px; padding: 2px 10px; font-size: 8pt; font-weight: 700;
@@ -146,10 +148,10 @@ QPushButton#Link:hover {{ text-decoration: underline; }}
 #PageTitle {{ font-size: 17pt; font-weight: 600; }}
 #PageLede {{ color: {p.muted}; font-size: 10pt; }}
 #Panel {{ background: {p.panel}; border: 1px solid {p.border}; border-radius: 8px; }}
-#PanelTitle {{ color: {p.muted}; font-size: 8pt; font-weight: 700; letter-spacing: 1.4px; }}
+#PanelTitle {{ color: {p.text}; font-size: 11pt; font-weight: 600; padding-bottom: 2px; }}
 #Muted {{ color: {p.muted}; }}
 #Faint {{ color: {p.faint}; font-size: 8.5pt; }}
-#KpiLabel {{ color: {p.muted}; font-size: 7.5pt; font-weight: 700; letter-spacing: 1.2px; }}
+#KpiLabel {{ color: {p.muted}; font-size: 8.5pt; }}
 #KpiValue {{ font-size: 17pt; font-weight: 600; }}
 #Placeholder {{ background: {p.panel}; border: 1px dashed {p.border}; border-radius: 6px; padding: 24px; color: {p.muted}; }}
 QToolButton#ReadMore {{ border: none; background: transparent; color: {p.faint}; font-size: 8.5pt; padding: 0; }}
@@ -175,8 +177,8 @@ QPushButton#MethodCardMain {{ border: 2px solid {p.accent}; background: {p.shall
 QPushButton#MethodCard:hover, QPushButton#MethodCardMain:hover {{ border: 2px solid {p.accent}; }}
 #MethodShort {{ color: {p.text}; font-size: 30pt; font-weight: 800; letter-spacing: 3px; }}
 #MethodFull {{ color: {p.muted}; font-size: 10pt; }}
-#MethodLevel {{ color: {p.faint}; font-size: 8pt; font-weight: 700; letter-spacing: 1.4px; }}
-#MethodLevelMain {{ color: {p.accent}; font-size: 8pt; font-weight: 700; letter-spacing: 1.4px; }}
+#MethodLevel {{ color: {p.muted}; font-size: 9pt; font-weight: 600; }}
+#MethodLevelMain {{ color: {p.accent}; font-size: 9pt; font-weight: 600; }}
 #MethodBadge {{ color: {p.accent_text}; background: {p.accent}; border-radius: 6px; padding: 3px 10px;
     font-weight: 800; font-size: 10pt; letter-spacing: 1.5px; }}
 QPushButton#StepPill {{ border-radius: 14px; min-height: 16px; padding: 5px 16px; font-weight: 600; font-size: 9pt;
@@ -187,10 +189,14 @@ QPushButton#StepPill:hover {{ border: 1px solid {p.accent}; }}
 #StepLine {{ background: {p.border}; }}
 #StageQuestion {{ color: {p.text}; font-size: 16pt; font-weight: 700; padding: 4px 0 2px 2px; }}
 #StageSay {{ color: {p.muted}; font-size: 10.5pt; }}
+QFrame#SettingsPop {{ background: {p.panel}; border: 1px solid {p.border}; border-radius: 12px; }}
+#SettingLabel {{ color: {p.muted}; font-size: 9.5pt; }}
+#SettingVersion {{ color: {p.faint}; font-size: 8.5pt; }}
+QFrame#Rule {{ background: {p.border}; border: none; }}
 #InfoDot {{ color: {p.faint}; font-size: 13pt; padding-left: 4px; }}
 #InfoDot:hover {{ color: {p.accent}; }}
 /* ---------- first launch, accounts, tour (decision 0015) */
-#WelBrand {{ color: {p.muted}; font-size: 10pt; font-weight: 700; letter-spacing: 1.2px; }}
+#WelBrand {{ color: {p.muted}; font-size: 10pt; font-weight: 600; }}
 #WelTitle {{ font-size: 30pt; font-weight: 700; color: {p.text}; }}
 #WelSub {{ font-size: 12.5pt; color: {p.muted}; }}
 QFrame#WelCard {{ background: {p.panel}; border: 1px solid {p.border}; border-radius: 18px; }}
@@ -224,7 +230,7 @@ QToolButton#HelpChip:hover {{ color: {p.accent}; border-color: {p.accent}; }}
 QToolButton#HelpChip::menu-indicator {{ image: none; width: 0; }}
 QToolButton#AccountChip::menu-indicator {{ image: none; width: 0; }}
 QFrame#TourBubble {{ background: {p.panel}; border: 2px solid {p.accent}; border-radius: 14px; }}
-#TourCount {{ color: {p.accent}; font-size: 8.5pt; font-weight: 700; letter-spacing: 1px; }}
+#TourCount {{ color: {p.accent}; font-size: 9pt; font-weight: 600; }}
 #TourTitle {{ font-size: 13pt; font-weight: 700; color: {p.text}; }}
 #TourText {{ font-size: 10.5pt; color: {p.muted}; }}
 QTextBrowser#Terms {{ background: {p.panel}; border: 1px solid {p.border}; border-radius: 8px; padding: 14px;
@@ -233,9 +239,6 @@ QToolButton#ViewChip {{ color: {p.faint}; background: {p.panel}; border: 1px sol
     min-width: 22px; min-height: 20px; padding: 0 3px; font-size: 10pt; }}
 QToolButton#ViewChip:hover {{ color: {p.accent}; border-color: {p.accent}; }}
 QToolButton#ViewChip:checked {{ color: {p.accent_text}; background: {p.accent}; border-color: {p.accent}; }}
-QToolButton#AnimToggle {{ color: {p.faint}; background: transparent; border: 1px solid {p.border}; border-radius: 4px;
-    min-width: 26px; min-height: 22px; font-size: 11pt; }}
-QToolButton#AnimToggle:checked {{ color: {p.accent}; border-color: {p.accent}; background: {p.shallow}; }}
 QProgressBar {{ border: none; background: {p.panel_alt}; border-radius: 3px; }}
 QProgressBar::chunk {{ background: {p.accent}; border-radius: 3px; }}
 QToolButton#Reset:hover {{ color: {p.accent}; border-color: {p.accent}; }}

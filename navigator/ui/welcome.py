@@ -50,6 +50,7 @@ from .. import i18n
 from ..data import accounts as A
 from ..i18n import tr
 from . import anim, theme
+from .maps import RED
 from .widgets import amp
 
 SCALES = ("90", "100", "110", "125", "150")
@@ -215,7 +216,7 @@ class Ocean(QWidget):
         g.translate(s)
         g.rotate(math.degrees(ang))
         g.setPen(QPen(QColor(p.panel), 1.5))
-        g.setBrush(QColor("#D23B2E"))
+        g.setBrush(QColor(RED))
         g.drawPolygon(QPolygonF([QPointF(14, 0), QPointF(4, -6), QPointF(-11, -6), QPointF(-11, 6), QPointF(4, 6)]))
         g.restore()
         g.end()
@@ -1072,7 +1073,7 @@ class Welcome(QWidget):
         self.brand.setText(tr("app.name"))
         self.lang_quick.setText("English" if i18n.language() == "el" else "Ελληνικά")
         keys = ("account", "prefs", "tour")
-        self.step_label.setText(theme.upper(tr("wel.step", n=k + 1, of=self.PAGES)))
+        self.step_label.setText(tr("wel.step", n=k + 1, of=self.PAGES))
         self.title.setText(tr(f"wel.{keys[k]}.title"))
         self.sub.setText(tr(f"wel.{keys[k]}.sub"))
         self.back_btn.setText(amp("←  " + tr("wel.back")))

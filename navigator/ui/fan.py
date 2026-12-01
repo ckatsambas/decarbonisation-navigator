@@ -16,9 +16,10 @@ from PySide6.QtWidgets import QToolTip
 from ..i18n import eur_short, pct
 from . import theme
 from .charts import AnimatedChart, Morph, money_tick, nice_range, with_alpha
+from .maps import RED
 
-GAIN = {"light": "#1F7FA0", "dark": "#5CC3D6"}
-LOSS = "#D23B2E"
+GAIN = {"light": "#2F6F96", "dark": "#7FB8D8"}
+LOSS = RED
 
 
 def smooth_path(xs, ys) -> QPainterPath:
