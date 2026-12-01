@@ -787,5 +787,10 @@
   "set.title": "Settings",
   "set.version": "Version {v}",
   "tour.settings.title": "Settings",
-  "tour.settings.text": "Language, light or dark theme and chart animations, all in here."
+  "tour.settings.text": "Language, light or dark theme and chart animations, all in here.",
+  "nav.hint.measures": "Tick at least one measure to continue",
+  "nav.hint.method": "Pick a weighting method to continue",
+  "set.close": "Close",
+  "pri.reset.short": "Reset",
+  "pri.wap.howto": "Drag the cards up or down. Higher means more important, the same row means the same, and every empty row in between makes the difference bigger. Hover over a card to see how far apart your options are on it."
 }

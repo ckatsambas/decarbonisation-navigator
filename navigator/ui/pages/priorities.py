@@ -31,9 +31,9 @@ from ...i18n import eur_short, num, pct, tr
 from .. import theme
 from ..charts import HBarChart, Switchable
 from ..judgement import ClickScale, PairMatrix, WeightBar, ratio
-from ..maps import FAMILY_COLORS, RED
+from ..maps import FAMILY_COLORS, RED, ramp
 from ..radar import ProfileRadar
-from ..wap_input import LEVEL_OF, MethodChooser, ShareDonut, Stepper, TopTiles, WapBlock, compare_sentence, item_color
+from ..wap_input import LEVEL_OF, MethodChooser, ShareDonut, Stepper, TopTiles, WapBlock, compare_sentence, rank_colors
 from ..widgets import Panel, ReadMore, TrLabel, label
 from .base import Page
 from .position import Choice
@@ -259,7 +259,7 @@ class Level(Panel):
         self.body.addWidget(self.hint)
         self.reset_btn = QToolButton(self)                  # floats in the panel's top-right corner
         self.reset_btn.setObjectName("Reset")
-        self.reset_btn.setText("↺")
+        self.reset_btn.setText(tr("pri.reset.short"))
         self.reset_btn.setCursor(Qt.CursorShape.PointingHandCursor)
         self.reset_btn.clicked.connect(self.reset)
         self.wap, self.bwm, self.ahp = WapBlock(items, item_name), BwmBlock(items), AhpBlock(items)
@@ -283,7 +283,9 @@ class Level(Panel):
         self.block().reset()
 
     def retranslate_reset(self) -> None:
+        self.reset_btn.setText(tr("pri.reset.short"))
         self.reset_btn.setToolTip(tr("pri.reset"))
+        self.reset_btn.adjustSize()
 
     def block(self):
         return {"wap": self.wap, "bwm": self.bwm, "ahp": self.ahp}[self.method]
@@ -367,13 +369,13 @@ class StepPriorities(Page):
         qrow = QHBoxLayout()
         self.stage_q = label("", "StageQuestion")
         qrow.addWidget(self.stage_q)
-        self.info = label("ⓘ", "InfoDot")
-        self.info.setCursor(Qt.CursorShape.WhatsThisCursor)
-        qrow.addWidget(self.info)
         qrow.addStretch(1)
         self.stage_head = QWidget()
-        self.stage_head.setLayout(qrow)
-        qrow.setContentsMargins(0, 0, 0, 0)
+        sv = QVBoxLayout(self.stage_head)
+        sv.setContentsMargins(0, 0, 0, 0)
+        sv.setSpacing(2)
+        sv.addLayout(qrow)
+        sv.addWidget(ReadMore("pri.wap.howto"))
         left.addWidget(self.stage_head)
         self.levels = {k: Level(k, items) for k, items in LEVELS.items()}
         for lv in self.levels.values():
@@ -485,7 +487,6 @@ class StepPriorities(Page):
         self.stepper.setVisible(on and wap)
         self.nav.setVisible(on and wap)
         self.stage_head.setVisible(on and wap and self.stage < 3)
-        self.info.setToolTip(tr("pri.wap.how") + "<br><br>" + tr("pri.tip.hover"))
         self.share_panel.setVisible(on and wap and self.stage < 3)
         self.result_panel.setVisible(not wap or self.stage == 3)
         self.left_col.setVisible(not wap or self.stage < 3)
@@ -530,7 +531,7 @@ class StepPriorities(Page):
         key = list(LEVELS)[self.stage]
         items, res = LEVELS[key], self.results[key]
         names = [item_name(k) for k in items]
-        colors = [item_color(k) for k in items]
+        colors = rank_colors(res, len(items))
         self.donut.set_data(names, res.weights, colors)
         self.say.setText(compare_sentence(items, res, item_name))
 
@@ -539,8 +540,12 @@ class StepPriorities(Page):
         w = np.asarray(self.weights)
         top = np.argsort(-w, kind="stable")[:3]
         self.summary.setText(tr("pri.summary"))
-        self.tiles.set_data([(C.CRITERIA[i].key, tr(f"crit.{C.CRITERIA[i].key}"), float(w[i])) for i in top])
-        self.chart.bar_colors = [item_color(c.key) for c in C.CRITERIA] if self.chosen == "wap" else None
+        shades = ramp(len(w))
+        rank = np.empty(len(w), int)
+        rank[np.argsort(-w, kind="stable")] = np.arange(len(w))
+        self.tiles.set_data([(C.CRITERIA[i].key, tr(f"crit.{C.CRITERIA[i].key}"), float(w[i])) for i in top],
+                            shades[:3])
+        self.chart.bar_colors = [shades[rank[i]] for i in range(len(w))] if self.chosen == "wap" else None
         if all(isinstance(self.results.get(k), WAP.WapResult) for k in LEVELS):
             self.stability.setText(tr("pri.stability", **{k[0]: num(self.results[k].asi, 2) for k in LEVELS}))
             self.stability.show()

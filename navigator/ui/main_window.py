@@ -9,7 +9,9 @@ from PySide6.QtWidgets import (
     QApplication,
     QButtonGroup,
     QCheckBox,
+    QDialog,
     QFrame,
+    QGraphicsBlurEffect,
     QGraphicsOpacityEffect,
     QGridLayout,
     QHBoxLayout,
@@ -347,30 +349,37 @@ class MainWindow(QMainWindow):
 
     def _settings_panel(self) -> None:
         """The settings popup under the gear: scope (in a project), language, appearance, motion, version."""
-        self.settings_pop = QFrame(self, Qt.WindowType.Popup)
+        self.settings_pop = QDialog(self, Qt.WindowType.Dialog | Qt.WindowType.FramelessWindowHint)
         self.settings_pop.setObjectName("SettingsPop")
-        g = QGridLayout(self.settings_pop)
-        g.setContentsMargins(18, 16, 18, 14)
-        g.setHorizontalSpacing(18)
-        g.setVerticalSpacing(12)
-        self.settings_title = TrLabel("set.title", "PanelTitle")
+        self.settings_pop.setModal(True)
+        self.settings_pop.finished.connect(self._settings_closed)
+        self.settings_pop.setAttribute(Qt.WidgetAttribute.WA_TranslucentBackground)   # rounded card
+        outer = QVBoxLayout(self.settings_pop)
+        outer.setContentsMargins(0, 0, 0, 0)
+        card = QFrame()
+        card.setObjectName("SettingsCard")
+        outer.addWidget(card)
+        g = QGridLayout(card)
+        g.setContentsMargins(36, 30, 36, 28)
+        g.setHorizontalSpacing(40)
+        g.setVerticalSpacing(18)
+        self.settings_title = TrLabel("set.title", "SettingsTitle")
         g.addWidget(self.settings_title, 0, 0, 1, 2)
         self.view_label = TrLabel("top.view", "SettingLabel")
-        self.view_switch = Segmented([("eu", "EU"), ("ww", "WW")], self.state.view, self.state.set_view, small=True)
+        self.view_switch = Segmented([("eu", "EU"), ("ww", "WW")], self.state.view, self.state.set_view)
         self.view_box = QWidget()                          # the scope row; shown only inside a project
         vb = QHBoxLayout(self.view_box)
         vb.setContentsMargins(0, 0, 0, 0)
         vb.addWidget(self.view_switch)
         vb.addStretch(1)
         self.lang_label = TrLabel("wel.lang", "SettingLabel")
-        self.lang_switch = Segmented([("el", "Ελληνικά"), ("en", "English")], i18n.language(), i18n.set_language,
-                                     small=True)
+        self.lang_switch = Segmented([("el", "Ελληνικά"), ("en", "English")], i18n.language(), i18n.set_language)
         self.theme_label = TrLabel("wel.theme", "SettingLabel")
         self.theme_switch = Segmented([("light", "\u2600"), ("dark", "\u263E")], theme.current().name,
-                                      self.set_theme, small=True)
+                                      self.set_theme)
         for seg in (self.view_switch, self.lang_switch, self.theme_switch):
             for btn in seg.buttons.values():               # room for the bold checked text
-                btn.setMinimumWidth(btn.fontMetrics().horizontalAdvance(btn.text()) + 34)
+                btn.setMinimumWidth(max(int(btn.fontMetrics().horizontalAdvance(btn.text()) * 1.25) + 40, 76))
         self.anim_label = TrLabel("top.anim", "SettingLabel")
         self.anim_btn = QCheckBox()
         on = self.settings.value("animations", "1") != "0"
@@ -387,17 +396,29 @@ class MainWindow(QMainWindow):
         line.setFixedHeight(1)
         g.addWidget(line, len(rows) + 1, 0, 1, 2)
         self.version = label("", "SettingVersion")
-        g.addWidget(self.version, len(rows) + 2, 0, 1, 2)
+        g.addWidget(self.version, len(rows) + 2, 0, Qt.AlignmentFlag.AlignVCenter)
+        self.settings_close = QPushButton()
+        self.settings_close.setObjectName("Primary")
+        self.settings_close.setCursor(Qt.CursorShape.PointingHandCursor)
+        self.settings_close.clicked.connect(self.settings_pop.accept)
+        g.addWidget(self.settings_close, len(rows) + 2, 1, Qt.AlignmentFlag.AlignRight)
 
     def show_settings(self) -> None:
         in_project = self.stack.currentWidget() is self.project_view
         self.view_label.setVisible(in_project)
         self.view_box.setVisible(in_project)
+        self.settings_pop.setMinimumWidth(560)
         self.settings_pop.adjustSize()
-        b = self.settings_btn
-        pos = b.mapToGlobal(b.rect().bottomRight())
-        self.settings_pop.move(pos.x() - self.settings_pop.width(), pos.y() + 6)
-        self.settings_pop.show()
+        centre = self.mapToGlobal(self.rect().center())             # in the middle of the window
+        self.settings_pop.move(centre.x() - self.settings_pop.width() // 2,
+                               centre.y() - self.settings_pop.height() // 2)
+        blur = QGraphicsBlurEffect()                                 # the app behind, lightly blurred
+        blur.setBlurRadius(7)
+        self.centralWidget().setGraphicsEffect(blur)
+        self.settings_pop.open()
+
+    def _settings_closed(self, _result: int = 0) -> None:
+        self.centralWidget().setGraphicsEffect(None)
 
     # ------------------------------------------------------------------ screens
     def _in_project(self, on: bool) -> None:
@@ -451,6 +472,7 @@ class MainWindow(QMainWindow):
 
     def retranslate(self) -> None:
         self.settings_btn.setToolTip(tr("set.title"))
+        self.settings_close.setText(tr("set.close"))
         self.version.setText(tr("set.version", v=__version__))
         for w in (self.settings_title, self.lang_label, self.theme_label, self.anim_label):
             w.retranslate()

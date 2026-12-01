@@ -7,7 +7,7 @@ form the shortlist that Phase 4 ranks with MCDA under uncertainty (SMAA).
 """
 from __future__ import annotations
 
-from PySide6.QtCore import Qt, Signal
+from PySide6.QtCore import Qt, QTimer, Signal
 from PySide6.QtGui import QColor
 from PySide6.QtWidgets import (
     QAbstractItemView,
@@ -201,17 +201,27 @@ class StepOptions(Page):
         """Shortlisted measures (+ "do nothing") with their criteria values; cached."""
         if not getattr(self, "model", None) or not (self.shortlist or self.plans.chosen):
             return []
-        sc = self.scenario()
-        chosen = tuple(sorted(self.plans.chosen))
-        key = (repr(sc), repr(self.mcda_settings()), tuple(sorted(self.shortlist)), chosen, id(self.model))
-        if getattr(self, "_alt_key", None) != key:
-            alts = [MC.alternative(self.model, (self.lib[k],), sc, self.mcda_settings(), self.rules, k)
-                    for k in sorted(self.shortlist) if any(r.ok and r.m.key == k for r in self.rows)]
-            lib = {m.key: m for m in self.lib}
-            alts += [MC.plan_alternative(self.model, lib, self.plans.chosen[k], sc, self.mcda_settings(), self.rules, k)
-                     for k in chosen]
-            self._alts, self._alt_key = [*alts, MC.do_nothing()], key
-        return self._alts
+        sc, st = self.scenario(), self.mcda_settings()
+        base = (repr(sc), repr(st), id(self.model))
+        if getattr(self, "_alt_base", None) != base:     # per-alternative cache: a tick adds one, not all
+            self._alt_base, self._alt_cache = base, {}
+        cache = self._alt_cache
+        ok = {r.m.key for r in self.rows if r.ok}
+        alts = []
+        for k in sorted(self.shortlist):
+            if k in ok:
+                if k not in cache:
+                    cache[k] = MC.alternative(self.model, (self.lib[k],), sc, st, self.rules, k)
+                alts.append(cache[k])
+        lib = None
+        for k in sorted(self.plans.chosen):
+            pl = self.plans.chosen[k]
+            ck = ("plan", k, id(pl))
+            if ck not in cache:
+                lib = lib or {m.key: m for m in self.lib}
+                cache[ck] = MC.plan_alternative(self.model, lib, pl, sc, st, self.rules, k)
+            alts.append(cache[ck])
+        return [*alts, MC.do_nothing()]
 
     def alt_name(self, key: str) -> str:
         """Display name of a shortlisted measure or chosen plan."""
@@ -259,6 +269,7 @@ class StepOptions(Page):
             rows.append(r)
         rows.sort(key=lambda r: (not r.ok, -(r.app.npv if r.app else 0)))
         self.rows = rows
+        self.shortlist &= {r.m.key for r in rows if r.ok}   # a new ship can rule measures out
         self._fill()
         self._summary()
         self.changed.emit()
@@ -269,13 +280,15 @@ class StepOptions(Page):
         key = self.rows[cur].m.key if 0 <= cur < len(self.rows) else None
         self.table.clearSpans()
         self.table.setRowCount(len(self.rows))
+        self._boxes = {}
         p = theme.current()
         for i, r in enumerate(self.rows):
             self.table.setItem(i, 0, QTableWidgetItem())
             if r.ok:
                 box = QCheckBox()
                 box.setChecked(r.m.key in self.shortlist)
-                box.toggled.connect(lambda on, k=r.m.key: self.set_ticked(k, on))
+                box.toggled.connect(lambda on, k=r.m.key: self._box_ticked(k, on))
+                self._boxes[r.m.key] = box
                 cell = QWidget()
                 cl = QHBoxLayout(cell)
                 cl.setContentsMargins(6, 0, 6, 0)
@@ -314,12 +327,32 @@ class StepOptions(Page):
             self.table.setCurrentCell(row, 1)
             self._show(row)
 
+    def _box_ticked(self, key: str, on: bool) -> None:
+        """From the checkbox: the tick shows at once, the later steps follow a moment after."""
+        if on:
+            self.shortlist.add(key)
+        else:
+            self.shortlist.discard(key)
+        if not getattr(self, "_tick_pending", False):
+            self._tick_pending = True
+            QTimer.singleShot(0, self._after_tick)
+
+    def _after_tick(self) -> None:
+        self._tick_pending = False
+        self._summary()
+        self.changed.emit()
+
     def set_ticked(self, key: str, on: bool) -> None:
         """Add a measure to the shortlist for steps 4–5 (or remove it)."""
         if on:
             self.shortlist.add(key)
         else:
             self.shortlist.discard(key)
+        box = getattr(self, "_boxes", {}).get(key)
+        if box is not None and box.isChecked() != on:      # keep the tick in the table in step
+            box.blockSignals(True)
+            box.setChecked(on)
+            box.blockSignals(False)
         self._summary()
         self.changed.emit()
 

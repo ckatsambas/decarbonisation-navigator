@@ -5,12 +5,14 @@
 One palette per mode; every colour in the interface comes from it or from the categorical set in
 `maps` (decision 0017).
 Semantic colours always mean the same thing (good / warning / cost), and the regimes keep fixed
-colours across every chart: EU ETS = blue, FuelEU = green-teal, IMO = violet.
+shades of one blue across every chart: EU ETS darkest, FuelEU middle, IMO lightest (reversed on dark).
 See docs/decisions/0006-guided-interface.md.
 """
 from __future__ import annotations
 
+import tempfile
 from dataclasses import dataclass
+from pathlib import Path
 
 from PySide6.QtGui import QColor, QFont
 
@@ -43,14 +45,14 @@ CHART = Palette(                       # chart paper: beige, navy ink, sea teal,
     name="light", bg="#EFE8DA", sidebar="#E7DFCE", panel="#FBF7EF", panel_alt="#F3EDE1",
     border="#DCD2BF", text="#18324A", muted="#546A7C", faint="#929FA8",
     accent="#1F6F78", accent_text="#FFFFFF", good="#3E7D57", warn="#A8741C", bad="#B5523B",
-    grid="#E6DECE", ets="#3A6E9C", fueleu="#2F8C80", imo="#6E5F9E",
+    grid="#E6DECE", ets="#1E4B70", fueleu="#4F84AD", imo="#97BAD6",
     contour="#D3DFDA", shallow="#E2ECE6")
 
 NIGHT = Palette(                       # the bridge at night: deep navy, sea-glass, lamp amber
     name="dark", bg="#0E1A27", sidebar="#0B1520", panel="#15263A", panel_alt="#1B2F45",
     border="#284159", text="#DCE6EC", muted="#93A7B6", faint="#5F778B",
     accent="#6FB7B0", accent_text="#0B1A22", good="#86C49A", warn="#E0B15C", bad="#E08A72",
-    grid="#1C3046", ets="#7FAAD6", fueleu="#6CC2AE", imo="#A89BD8",
+    grid="#1C3046", ets="#D2E4F2", fueleu="#86AFD3", imo="#4A7AA3",
     contour="#162A3D", shallow="#17303F")
 
 PALETTES = {p.name: p for p in (CHART, NIGHT)}
@@ -89,7 +91,21 @@ def upper(text: str) -> str:
     return unicodedata.normalize("NFC", "".join(ch for ch in nfd if ch not in ("́", "̈")))
 
 
+def check_icon(p: Palette) -> str:
+    """A tick drawn in the accent colour, written once per palette for the stylesheet (Qt reads images
+    from files)."""
+    d = Path(tempfile.gettempdir()) / "decarbonisation-navigator"
+    d.mkdir(parents=True, exist_ok=True)
+    f = d / f"check-{p.name}-{p.accent.lstrip('#')}.svg"
+    if not f.exists():
+        f.write_text('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16">'
+                     f'<path d="M3.4 8.4 6.6 11.5 12.7 4.6" fill="none" stroke="{p.accent}" stroke-width="2.2" '
+                     'stroke-linecap="round" stroke-linejoin="round"/></svg>', encoding="utf-8")
+    return f.as_posix()
+
+
 def stylesheet(p: Palette) -> str:
+    tick = check_icon(p)
     return f"""
 * {{ outline: 0; }}
 QWidget {{ color: {p.text}; }}
@@ -162,8 +178,8 @@ QToolButton#Fold {{ border: none; border-top: 1px solid {p.border}; background: 
 QToolButton#Fold:hover, QToolButton#Fold:checked {{ color: {p.accent}; }}
 #Estimate {{ color: {p.warn}; font-size: 8.5pt; }}
 #Warn {{ color: {p.bad}; font-size: 9.5pt; }}
-QToolButton#Reset {{ font-size: 15pt; color: {p.muted}; background: transparent; border: 1px solid {p.border};
-    border-radius: 14px; min-width: 26px; min-height: 26px; padding: 0 0 2px 0; }}
+QToolButton#Reset {{ font-size: 9pt; color: {p.muted}; background: transparent; border: 1px solid {p.border};
+    border-radius: 13px; min-height: 22px; padding: 2px 12px; }}
 QToolButton#Star, QToolButton#Cross {{ color: {p.faint}; background: transparent; border: 1px solid transparent;
     border-radius: 4px; min-width: 22px; min-height: 22px; font-size: 11pt; }}
 QToolButton#Star:hover, QToolButton#Cross:hover {{ border-color: {p.border}; }}
@@ -189,9 +205,10 @@ QPushButton#StepPill:hover {{ border: 1px solid {p.accent}; }}
 #StepLine {{ background: {p.border}; }}
 #StageQuestion {{ color: {p.text}; font-size: 16pt; font-weight: 700; padding: 4px 0 2px 2px; }}
 #StageSay {{ color: {p.muted}; font-size: 10.5pt; }}
-QFrame#SettingsPop {{ background: {p.panel}; border: 1px solid {p.border}; border-radius: 12px; }}
-#SettingLabel {{ color: {p.muted}; font-size: 9.5pt; }}
-#SettingVersion {{ color: {p.faint}; font-size: 8.5pt; }}
+QFrame#SettingsCard {{ background: {p.panel}; border: 1px solid {p.border}; border-radius: 14px; }}
+#SettingsTitle {{ color: {p.text}; font-size: 15pt; font-weight: 600; padding-bottom: 6px; }}
+#SettingLabel {{ color: {p.text}; font-size: 11pt; }}
+#SettingVersion {{ color: {p.faint}; font-size: 9pt; }}
 QFrame#Rule {{ background: {p.border}; border: none; }}
 #InfoDot {{ color: {p.faint}; font-size: 13pt; padding-left: 4px; }}
 #InfoDot:hover {{ color: {p.accent}; }}
@@ -247,7 +264,8 @@ QToolButton#Reset:hover {{ color: {p.accent}; border-color: {p.accent}; }}
 #Warning {{ background: {p.panel_alt}; border-left: 3px solid {p.warn}; border-radius: 3px; padding: 8px 12px; }}
 QCheckBox {{ spacing: 8px; }}
 QCheckBox::indicator {{ width: 15px; height: 15px; border: 1px solid {p.faint}; border-radius: 3px; background: {p.panel_alt}; }}
-QCheckBox::indicator:checked {{ background: {p.accent}; border-color: {p.accent}; }}
+QCheckBox::indicator:checked {{ background: {p.panel}; border: 1px solid {p.accent}; image: url("{tick}"); }}
+QCheckBox::indicator:hover {{ border-color: {p.accent}; }}
 
 QLineEdit, QDoubleSpinBox, QSpinBox, QComboBox {{
   background: {p.panel}; border: 1px solid {p.border}; border-radius: 5px; padding: 6px 9px;

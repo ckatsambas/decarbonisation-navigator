@@ -148,6 +148,8 @@ class Tour(QWidget):
                     for key in ("hull_coating", "propulsion_devices", "rotor_sails"):
                         if any(r.ok and r.m.key == key for r in pv.options_step.rows):
                             pv.options_step.set_ticked(key, True)
+                if i >= 4 and pv.priorities_step.chosen is None:      # the decision needs a method
+                    pv.priorities_step._method("wap")
                 if pv.project is not None:
                     pv.project.reached = max(pv.project.reached, i)
                 pv.go(i, save=False)
@@ -168,7 +170,8 @@ class Tour(QWidget):
             Step("numbers", lambda: pv.position_step.n_total.parentWidget(), step(1)),
             Step("options", lambda: pv.options_step.table, step(2)),
             Step("plans", lambda: pv.options_step.plans, step(2)),
-            Step("priorities", lambda: pv.priorities_step.levels["families"], step(3)),
+            Step("priorities", lambda: (pv.priorities_step.chooser if pv.priorities_step.chosen is None
+                                        else pv.priorities_step.levels["families"]), step(3)),
             Step("decision", lambda: pv.decision_step.table, step(4)),
             Step("smaa", lambda: pv.decision_step.run_btn, step(4)),
             Step("report", lambda: pv.report_step.pdf_btn, step(5)),

@@ -239,7 +239,7 @@ class PairMatrix(QWidget):
                        fm.elidedText(self.name_of(k), Qt.TextElideMode.ElideRight, cw - 4))
         g.drawText(QRectF(left + n * cw + 8, 0, wcol, self.HEAD - 6), Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignBottom,
                    tr("pri.col.weight"))
-        warm, cool = QColor(p.accent), QColor(p.ets)
+        warm, cool = QColor(p.accent), QColor(p.warn)          # two directions: kept apart on purpose
         for i, ki in enumerate(self.items):
             y = self.HEAD + i * self.CELL_H
             g.setFont(theme.ui_font(9))

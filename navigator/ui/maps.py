@@ -30,6 +30,18 @@ FAMILY_COLORS = {"money": "#C79A45", "climate": "#5A9C7C", "technology": "#8379B
                  "regulation": "#B8728A"}
 
 
+def ramp(n: int) -> list[str]:
+    """n shades of one hue (harbour blue) for one picture: darkest first on the light theme, brightest
+    first on the dark one. Steps run in lightness at a steady saturation, so neighbours stay distinct
+    and blue (no greyish middle), and both ends stay clear of the background."""
+    dark = theme.current().name == "dark"
+    l0, l1 = (0.90, 0.40) if dark else (0.17, 0.80)
+    if n <= 1:
+        return [QColor.fromHslF(0.575, 0.62, l0).name()]
+    return [QColor.fromHslF(0.575 - 0.02 * (i / (n - 1)), 0.62 - 0.12 * (i / (n - 1)),
+                            l0 + (l1 - l0) * i / (n - 1)).name() for i in range(n)]
+
+
 def option_colors(keys: list[str], best: str | None, reference: str) -> list[str]:
     out, k = [], 0
     for key in keys:

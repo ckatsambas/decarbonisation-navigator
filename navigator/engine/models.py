@@ -89,6 +89,14 @@ class YearSeries:
         self._years = sorted(int(y) for y in points)
         self._vals = [float(points[y]) for y in self._years]
 
+    def __repr__(self) -> str:                         # by value, so equal series compare equal in cache keys
+        return "YearSeries({" + ", ".join(f"{y}: {v!r}" for y, v in zip(self._years, self._vals, strict=True)) + "})"
+
+    def __eq__(self, other) -> bool:
+        return isinstance(other, YearSeries) and self._years == other._years and self._vals == other._vals
+
+    __hash__ = None
+
     @classmethod
     def constant(cls, value: float) -> YearSeries:
         return cls({2000: value})

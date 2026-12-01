@@ -387,3 +387,43 @@ def test_wap_is_the_simple_way_and_feeds_smaa(win, qtbot, tmp_path):
     pri = win.project_view.priorities_step
     assert pri.is_wap() and pri.levels["families"].wap.rows == {"money": 0, "climate": 4, "technology": 5,
                                                                "operations": 5, "regulation": 6}
+
+
+def test_steps_need_their_inputs_and_follow_earlier_changes(win):
+    """Decision 0018: no moving on without a ship, a measure and a method; a new ship flows through."""
+    win.new_project()
+    pv = win.project_view
+    assert not pv.can_continue() and pv.limit() == 0
+    pv.ship_step.set_mode("standard")
+    pv.ship_step.std_pane.pick_preset("kamsarmax")
+    pv.ship_step.std_pane.use_btn.click()
+    pv.next_btn.click()
+    pv.next_btn.click()
+    opt = pv.options_step
+    assert pv.current == 2 and not pv.next_btn.isEnabled()          # no measure ticked yet
+    pv.go(3)
+    assert pv.current == 2
+    opt.set_ticked("rotor_sails", True)
+    assert pv.next_btn.isEnabled()
+    pv.next_btn.click()
+    assert pv.current == 3 and not pv.next_btn.isEnabled()          # no method yet
+    pv.go(4)
+    assert pv.current == 3
+    pv.priorities_step._method("wap")
+    pv.next_btn.click()
+    assert pv.current == 4
+    before = pv.position_step.sentence.text()
+    npv_before = {a.key: a.values["npv"] for a in opt.alternatives()}
+    pv.go(0)
+    pv.ship_step.std_pane.pick_preset("cruise")
+    pv.ship_step.std_pane.use_btn.click()
+    assert pv.position_step.sentence.text() != before               # step 2 follows the new ship
+    assert all(k in {r.m.key for r in opt.rows if r.ok} for k in opt.shortlist)
+    after = {a.key: a.values["npv"] for a in opt.alternatives()}
+    assert any(after.get(k) != v for k, v in npv_before.items())    # steps 3–5 too
+    opt.set_ticked("rotor_sails", False)
+    for k in list(opt.shortlist):
+        opt.set_ticked(k, False)
+    assert pv.limit() == 2                                          # later steps closed again
+    pv.go(4)
+    assert pv.current == 0

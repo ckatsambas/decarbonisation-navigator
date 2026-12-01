@@ -86,6 +86,8 @@ class ProjectView(QWidget):
         self.position_step.computed.connect(self._dirty)
         self.options_step.changed.connect(self._dirty)
         self.priorities_step.changed.connect(self._dirty)
+        self.options_step.changed.connect(self._refresh_nav)      # a requirement may now be met, or not
+        self.priorities_step.changed.connect(self._refresh_nav)
         self.decision_step.changed.connect(self._dirty)
         state.ship_changed.connect(lambda _: self._refresh_nav())
         state.view_changed.connect(lambda _: self._dirty())
@@ -162,8 +164,22 @@ class ProjectView(QWidget):
         self._refresh_nav()
         self._dirty()
 
+    def requirement(self, i: int) -> str | None:
+        """What step i still needs before the analysis can move past it (a hint key), or None."""
+        if i == 0 and not self.state.has_ship:
+            return "nav.hint.ship"
+        if i == 2 and len(self.options_step.alternatives()) < 2:
+            return "nav.hint.measures"
+        if i == 3 and self.priorities_step.chosen is None:
+            return "nav.hint.method"
+        return None
+
+    def limit(self) -> int:
+        """The furthest step that can be open: the first one whose requirement is not met."""
+        return next((i for i in range(len(self.steps)) if self.requirement(i)), len(self.steps) - 1)
+
     def can_continue(self) -> bool:
-        return self.current != 0 or self.state.has_ship
+        return self.requirement(self.current) is None
 
     def _continue(self) -> None:
         if self.current == len(self.steps) - 1:
@@ -176,11 +192,11 @@ class ProjectView(QWidget):
 
     def go(self, i: int, save: bool = True) -> None:
         reached = self.project.reached if self.project else 0
-        if not 0 <= i < len(self.steps) or i > max(reached, self.current):
+        if not 0 <= i < len(self.steps) or i > min(max(reached, self.current), max(self.limit(), self.current)):
             return
         self.current = i
         self.stack.setCurrentIndex(i)
-        self.stepper.set_state(i, reached)
+        self.stepper.set_state(i, min(reached, self.limit()))
         self._refresh_nav()
         if save:
             self._dirty()
@@ -193,9 +209,11 @@ class ProjectView(QWidget):
             self.next_btn.setText(amp(tr("nav.finish")))
         else:
             self.next_btn.setText(amp(tr("nav.continue", step=tr(STEP_KEYS[i + 1])) + "  →"))
-        self.next_btn.setEnabled(self.can_continue())
-        self.hint.setText(tr("nav.hint.ship") if (i == 0 and not self.can_continue())
-                          else tr("nav.step_of", i=i + 1, n=n))
+        need = self.requirement(i)
+        self.next_btn.setEnabled(need is None)
+        self.hint.setText(tr(need) if need else tr("nav.step_of", i=i + 1, n=n))
+        reached = self.project.reached if self.project else 0
+        self.stepper.set_state(i, max(min(reached, self.limit()), i))
 
     def retranslate(self) -> None:
         for s in self.steps:
