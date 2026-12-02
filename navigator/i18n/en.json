@@ -895,7 +895,7 @@
   "route.more": "Each waypoint shows the emissions left after the measures of that leg. Cuts are combined one after the other (1 − (1 − a)(1 − b)…), so the same fuel saved is not counted twice; real interactions are worked out in the investment plans. The red lines are the GHG-intensity reductions FuelEU Maritime (Regulation 2023/1805) requires for 2030, 2040 and 2050.",
   "map.toggle": "Project map",
   "map.steps": "Steps",
-  "map.title": "Project map",
+  "map.title": "The analysis at a glance",
   "map.head.vessel": "Vessel",
   "map.head.exposure": "Regulations",
   "map.head.cost": "Cost of inaction",

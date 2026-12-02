@@ -1,6 +1,6 @@
 # 0021 Node flow: the project map and the detail inside a step
 
-**Date:** 2026-12-02 · **Status:** accepted (step 2 first; the other steps follow)
+**Date:** 2026-12-02 · **Status:** accepted
 
 ## Context
 
@@ -18,3 +18,5 @@ references, and suggested nodes: the project as a whole, and the detail within e
 - Links are as thick as the share of money, emissions or weight they carry; small particles run along
   the active ones to show the direction; hover lights a node's links and dims the rest.
 - Columns appear one after another when the flow is shown. Long names shrink before they are cut.
+- Nodes stay where the content is a flow: the project map and step 2. The other steps keep their own
+  charts and tables; turning everything into nodes would hide what each step is about.

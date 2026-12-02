@@ -248,7 +248,8 @@ QPushButton#MethodCard:hover, QPushButton#MethodCardMain:hover {{ border: 2px so
     font-weight: 800; font-size: 10pt; letter-spacing: 1.5px; }}
 QPushButton#StepPill {{ border-radius: 14px; min-height: 16px; padding: 5px 16px; font-weight: 600; font-size: 9pt;
     border: 1px solid {p.border}; background: {p.panel}; color: {p.faint}; }}
-QPushButton#StepPill[state="current"] {{ background: {hero_h}; color: #FFFFFF; border: none; }}
+QPushButton#StepPill[state="current"] {{ background: {hero_h}; color: #FFFFFF; border: 1px solid {hero_h};
+    border-radius: 14px; }}
 QPushButton#StepPill[state="done"] {{ color: {p.accent}; border: 1px solid {p.accent}; }}
 QPushButton#StepPill:hover {{ border: 1px solid {p.accent}; }}
 #StepLine {{ background: {p.border}; }}

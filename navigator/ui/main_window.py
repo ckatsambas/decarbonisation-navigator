@@ -379,7 +379,7 @@ class MainWindow(QMainWindow):
         self.lang_label = TrLabel("wel.lang", "SettingLabel")
         self.lang_switch = Segmented([("el", "Ελληνικά"), ("en", "English")], i18n.language(), i18n.set_language)
         self.theme_label = TrLabel("wel.theme", "SettingLabel")
-        self.theme_switch = Segmented([("light", "\u2600"), ("dark", "\u263E")], theme.current().name,
+        self.theme_switch = Segmented([("light", tr("theme.light")), ("dark", tr("theme.dark"))], theme.current().name,
                                       self.set_theme)
         for seg in (self.view_switch, self.lang_switch, self.theme_switch):
             for btn in seg.buttons.values():               # room for the bold checked text
@@ -487,8 +487,8 @@ class MainWindow(QMainWindow):
         self.view_switch.setToolTip(tr("top.view.tip"))
         self.back_btn.setText(amp("←  " + tr("top.projects")))
         self.name_edit.setPlaceholderText(tr("lobby.untitled"))
-        self.theme_switch.buttons["light"].setToolTip(tr("theme.light"))
-        self.theme_switch.buttons["dark"].setToolTip(tr("theme.dark"))
+        self.theme_switch.buttons["light"].setText(tr("theme.light"))
+        self.theme_switch.buttons["dark"].setText(tr("theme.dark"))
         self.lobby.retranslate()
         self.project_view.retranslate()
         self.lang_switch.buttons[i18n.language()].setChecked(True)

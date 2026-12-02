@@ -100,7 +100,7 @@ class StepPosition(Page):
         self.lay.addWidget(self.flow_panel)
 
         # --- four numbers
-        nums = Flow(hspacing=14, fill=True)
+        nums = Flow(hspacing=14)
         self.n_total = BigNumber("kpi.total", a=YEARS[0], b=YEARS[-1])
         self.n_2030 = BigNumber("kpi.year", year=2030)
         self.n_2035 = BigNumber("kpi.year", year=2035)

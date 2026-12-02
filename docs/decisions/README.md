@@ -26,4 +26,4 @@ and what follows from it. These notes are the raw material for thesis chapter 6
 | [0018](0018-gating-shades-checkboxes.md) | Steps need their inputs; earlier changes flow through; faster ticks; real checkboxes; one hue per picture; priorities without icons; settings dialog |
 | [0019](0019-workbench.md) | Vessel profile on step 1, decarbonisation route with FuelEU limits on step 3, collapsible intelligence panel (input / calculated / recommendation), wrapping blocks, IBM Plex Sans; horizontal stepper kept |
 | [0020](0020-deep-sea.md) | Deep sea (dark, default) and Harbour (light) palettes, beige retired; one solid teal highlight; rounded flat panels, pill choices, open tables, smooth haloed lines; no gradients |
-| [0021](0021-node-flow.md) | Node flow: project map (one column per step, click to open) and detail flows inside steps, starting with step 2; links weighted by share, moving particles, hover focus |
+| [0021](0021-node-flow.md) | Node flow: project map (one column per step, click to open) and the emissions-to-cost flow in step 2 (nodes only where the content is a flow); links weighted by share, moving particles, hover focus |

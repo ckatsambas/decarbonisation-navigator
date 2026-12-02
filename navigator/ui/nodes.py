@@ -117,11 +117,17 @@ class NodeFlow(QWidget):
         w, h = self.width(), self.height() - top - 10
         slot = w / cols
         nw = min(self.node_w, slot - 34)
+        gap = 14
+
+        def height(c: int) -> float:
+            ns = [n for n in self.g.nodes if n.col == c]
+            return sum(self._node_h(n) for n in ns) + gap * (len(ns) - 1)
+
+        tallest = max(height(c) for c in range(cols))
+        block = top + min(max(0.0, (h - tallest) / 2), 36)       # the block sits near the headings
         for c in range(cols):
             ns = [n for n in self.g.nodes if n.col == c]
-            gap = 14
-            total = sum(self._node_h(n) for n in ns) + gap * (len(ns) - 1)
-            y = top + max(0.0, (h - total) / 2)
+            y = block + (tallest - height(c)) / 2
             x = slot * c + (slot - nw) / 2
             for n in ns:
                 self._rects[n.id] = QRectF(x, y, nw, self._node_h(n))
