@@ -14,7 +14,7 @@ from collections.abc import Callable, Sequence
 
 import numpy as np
 from PySide6.QtCore import QEasingCurve, QPointF, QRectF, QSize, Qt, QVariantAnimation
-from PySide6.QtGui import QColor, QFont, QFontMetricsF, QLinearGradient, QPainter, QPainterPath, QPen
+from PySide6.QtGui import QColor, QFont, QFontMetricsF, QPainter, QPainterPath, QPen
 from PySide6.QtWidgets import QSizePolicy, QStackedWidget, QToolButton, QToolTip, QVBoxLayout, QWidget
 
 from ..i18n import num
@@ -32,6 +32,49 @@ def with_alpha(col: QColor | str, a: float) -> QColor:
     c = QColor(col)
     c.setAlphaF(max(0.0, min(1.0, a)))
     return c
+
+
+def glow(g: QPainter, path: QPainterPath, col: QColor | str, width: float = 2.4) -> None:
+    """A line with a soft halo under it, like a lit track on a night display (decision 0020)."""
+    g.setBrush(Qt.BrushStyle.NoBrush)
+    for w, a in ((width * 4.5, 0.07), (width * 2.4, 0.14)):
+        g.setPen(QPen(with_alpha(col, a), w, Qt.PenStyle.SolidLine, Qt.PenCapStyle.RoundCap, Qt.PenJoinStyle.RoundJoin))
+        g.drawPath(path)
+    g.setPen(QPen(QColor(col), width, Qt.PenStyle.SolidLine, Qt.PenCapStyle.RoundCap, Qt.PenJoinStyle.RoundJoin))
+    g.drawPath(path)
+
+
+def smooth(pts: Sequence[QPointF]) -> QPainterPath:
+    """A curve through the points (monotone-ish Catmull-Rom), so lines read as flows, not zigzags."""
+    path = QPainterPath(pts[0]) if pts else QPainterPath()
+    for i in range(len(pts) - 1):
+        p0, p1, p2 = pts[max(i - 1, 0)], pts[i], pts[i + 1]
+        p3 = pts[min(i + 2, len(pts) - 1)]
+        c1 = QPointF(p1.x() + (p2.x() - p0.x()) / 6, p1.y() + (p2.y() - p0.y()) / 6)
+        c2 = QPointF(p2.x() - (p3.x() - p1.x()) / 6, p2.y() - (p3.y() - p1.y()) / 6)
+        lo, hi = min(p1.y(), p2.y()), max(p1.y(), p2.y())      # no overshoot past the two points
+        c1.setY(min(max(c1.y(), lo), hi))
+        c2.setY(min(max(c2.y(), lo), hi))
+        path.cubicTo(c1, c2, p2)
+    return path
+
+
+def fill_under(g: QPainter, line: QPainterPath, base_y: float, top_y: float, col: QColor | str,
+               a: float = 0.14) -> None:
+    """A flat translucent area under a line (no gradient)."""
+    if line.elementCount() < 2:
+        return
+    area = QPainterPath(line)
+    end, start = line.currentPosition(), line.elementAt(0)
+    area.lineTo(end.x(), base_y)
+    area.lineTo(start.x, base_y)
+    area.closeSubpath()
+    g.fillPath(area, with_alpha(col, a))
+
+
+def bar_brush(_rect: QRectF, col: QColor | str, horizontal: bool = False) -> QColor:
+    """Bars in their solid colour."""
+    return QColor(col)
 
 
 def nice_step(span: float, n: int = 5) -> float:
@@ -260,10 +303,10 @@ class StackedBarChart(AnimatedChart):
                 if rect.height() < 0.3:
                     continue
                 g.setPen(Qt.PenStyle.NoPen)
-                g.setBrush(QColor(color))
+                g.setBrush(bar_brush(rect, color))
                 if v >= 0 and pos_idx and k == pos_idx[-1]:
                     path = QPainterPath()
-                    rad = min(3.0, rect.height(), bw / 2)
+                    rad = min(6.0, rect.height(), bw / 2)
                     path.moveTo(rect.bottomLeft())
                     path.lineTo(rect.left(), rect.top() + rad)
                     path.quadTo(rect.topLeft(), QPointF(rect.left() + rad, rect.top()))
@@ -300,9 +343,9 @@ class StackedBarChart(AnimatedChart):
                 else:
                     path.moveTo(pt)
                     started = True
-            g.setPen(QPen(col, 2.2))
-            g.setBrush(Qt.BrushStyle.NoBrush)
-            g.drawPath(path)
+            if self._mask.all() and len(pts) > 1:
+                path = smooth(pts)
+            glow(g, path, col, 2.4)
             g.setBrush(theme.c("panel"))
             g.setPen(QPen(col, 2))
             for pt in pts:
@@ -407,8 +450,8 @@ class CashFlowChart(AnimatedChart):
             x = r.left() + slot * i + (slot - bw) / 2
             rect = QRectF(x, min(y(v), y(0)), bw, abs(y(v) - y(0)))
             g.setPen(Qt.PenStyle.NoPen)
-            g.setBrush(with_alpha(p.good if v >= 0 else p.bad, 0.85))
-            g.drawRoundedRect(rect, 2, 2)
+            g.setBrush(bar_brush(rect, p.good if v >= 0 else p.bad))
+            g.drawRoundedRect(rect, min(5, bw / 2), min(5, bw / 2))
             every = max(1, math.ceil(n / max(r.width() / 44, 1)))
             if i % every == 0 or i == n - 1:
                 g.setPen(theme.c("faint"))
@@ -418,22 +461,14 @@ class CashFlowChart(AnimatedChart):
         g.drawLine(QPointF(r.left(), y(0)), QPointF(r.right(), y(0)))
         cum = self._cum.at(self._t)
         pts = [QPointF(r.left() + slot * (i + 0.5), y(cum[i])) for i in range(n)]
-        path = QPainterPath(pts[0])
-        for pt in pts[1:]:
-            path.lineTo(pt)
-        area = QPainterPath(path)
-        area.lineTo(pts[-1].x(), y(0))
-        area.lineTo(pts[0].x(), y(0))
-        area.closeSubpath()
-        grad = QLinearGradient(0, r.top(), 0, r.bottom())
-        grad.setColorAt(0, with_alpha(p.accent, 0.20))
-        grad.setColorAt(1, with_alpha(p.accent, 0.02))
-        g.fillPath(area, grad)
-        g.setPen(QPen(theme.c("accent"), 2.2))
-        g.setBrush(Qt.BrushStyle.NoBrush)
-        g.drawPath(path)
+        path = smooth(pts)
+        fill_under(g, path, y(0), r.top(), p.accent, 0.12)
+        glow(g, path, p.accent, 2.4)
+        g.setPen(Qt.PenStyle.NoPen)
+        g.setBrush(with_alpha(p.accent, 0.25))
+        g.drawEllipse(pts[-1], 8, 8)
         g.setBrush(theme.c("accent"))
-        g.drawEllipse(pts[-1], 3.5, 3.5)
+        g.drawEllipse(pts[-1], 4, 4)
         if self._t > 0.6:
             g.setPen(with_alpha(p.accent, (self._t - 0.6) / 0.4))
             g.setFont(theme.ui_font(8.5, QFont.Weight.DemiBold))
@@ -518,8 +553,9 @@ class HBarChart(AnimatedChart):
                 w = max(vals[s, i], 0) / top * r.width()
                 g.setPen(Qt.PenStyle.NoPen)
                 own = self.bar_colors is not None and len(self.series) == 1 and i < len(self.bar_colors)
-                g.setBrush(QColor(self.bar_colors[i] if own else color))
-                g.drawRoundedRect(QRectF(x, yy + 6, w, self.ROW - 12), 3, 3)
+                bar = QRectF(x, yy + 6, w, self.ROW - 12)
+                g.setBrush(bar_brush(bar, self.bar_colors[i] if own else color, horizontal=True))
+                g.drawRoundedRect(bar, min(6, bar.height() / 2), min(6, bar.height() / 2))
                 x += w
             if self._t > 0.55:
                 g.setPen(with_alpha(p.muted, (self._t - 0.55) / 0.45))

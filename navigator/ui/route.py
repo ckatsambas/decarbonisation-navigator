@@ -13,8 +13,8 @@ from PySide6.QtWidgets import QSizePolicy
 
 from ..i18n import pct, tr
 from . import theme
-from .charts import AnimatedChart, Morph
-from .maps import RED, mix
+from .charts import AnimatedChart, Morph, fill_under, glow, with_alpha
+from .maps import RED
 
 LEGS = (("operational", ("operation",)), ("technical", ("hull", "machinery", "wind", "propulsion", "capture")),
         ("fuels", ("fuel",)))
@@ -56,11 +56,6 @@ class DecarbRoute(AnimatedChart):
         g = self.painter()
         w, h = self.width(), self.height()
         left, right, top, bottom = 24, w - 150, 40, h - 46
-        g.setPen(QPen(mix(p.grid, p.panel, 0.45), 1))          # chart grid
-        for x in range(0, w, 24):
-            g.drawLine(x, 0, x, h)
-        for y in range(0, h, 24):
-            g.drawLine(0, y, w, y)
 
         def y_of(share: float) -> float:
             return top + (1.0 - share) * (bottom - top)
@@ -80,17 +75,19 @@ class DecarbRoute(AnimatedChart):
             mid = QPointF((a.x() + b.x()) / 2, a.y())
             track.quadTo(mid, QPointF((a.x() + b.x()) / 2, (a.y() + b.y()) / 2))
             track.quadTo(QPointF((a.x() + b.x()) / 2, b.y()), b)
-        g.setPen(QPen(QColor(p.accent), 3, Qt.PenStyle.SolidLine, Qt.PenCapStyle.RoundCap))
-        g.setBrush(Qt.BrushStyle.NoBrush)
-        g.drawPath(track)
+        fill_under(g, track, bottom + 6, top, p.accent, 0.12)
+        glow(g, track, p.accent, 3)
         names = ["start", "operational", "technical", "fuels", "target"]
         for i, (pt, key) in enumerate(zip(pts, names, strict=True)):
             last = i == n - 1
-            g.setPen(QPen(QColor(p.accent), 2))
+            g.setPen(Qt.PenStyle.NoPen)
+            g.setBrush(with_alpha(p.accent2 if last else p.accent, 0.22))
+            g.drawEllipse(pt, 16 if last else 12, 16 if last else 12)
+            g.setPen(QPen(QColor(p.accent2 if last else p.accent), 2.2))
             g.setBrush(theme.c("panel"))
             g.drawEllipse(pt, 9 if last else 7, 9 if last else 7)
             if last:
-                g.setBrush(QColor(p.accent))
+                g.setBrush(QColor(p.accent2))
                 g.drawEllipse(pt, 4, 4)
             g.setPen(theme.c("text"))
             g.setFont(theme.ui_font(9.5, QFont.Weight.DemiBold))

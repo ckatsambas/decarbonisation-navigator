@@ -4,7 +4,7 @@ from __future__ import annotations
 import math
 
 from PySide6.QtCore import Qt, Signal
-from PySide6.QtWidgets import QButtonGroup, QHBoxLayout, QPushButton, QVBoxLayout, QWidget
+from PySide6.QtWidgets import QButtonGroup, QHBoxLayout, QPushButton, QSizePolicy, QVBoxLayout, QWidget
 
 from ...engine.compliance import BASELINES, YEARS, Rules, evaluate
 from ...engine.regulation.imo_nzf import SCENARIOS
@@ -28,8 +28,11 @@ class Choice(QWidget):
     def __init__(self, options: list[tuple[str, str]]):
         super().__init__()
         h = QHBoxLayout(self)
-        h.setContentsMargins(0, 0, 0, 0)
-        h.setSpacing(0)
+        self.setObjectName("Track")                         # a rounded track with the pick as a pill
+        self.setAttribute(Qt.WidgetAttribute.WA_StyledBackground, True)
+        self.setSizePolicy(QSizePolicy.Policy.Maximum, QSizePolicy.Policy.Fixed)
+        h.setContentsMargins(3, 3, 3, 3)
+        h.setSpacing(2)
         self.group = QButtonGroup(self)
         self.options = options
         self.buttons: dict[str, QPushButton] = {}

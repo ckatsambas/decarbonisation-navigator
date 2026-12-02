@@ -80,7 +80,7 @@ def main() -> int:
     lang = settings.value("language", i18n.DEFAULT)
     if lang in i18n.LANGUAGES:
         i18n.set_language(lang)
-    theme.set_current(theme.PALETTES.get(settings.value("theme", "light"), theme.DEFAULT))
+    theme.set_current(theme.PALETTES.get(settings.value("theme", "dark"), theme.DEFAULT))
     app.setStyleSheet(theme.stylesheet(theme.current()))
     accounts = AccountStore()
     account = accounts.remembered()

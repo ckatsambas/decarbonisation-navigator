@@ -22,6 +22,7 @@ from PySide6.QtWidgets import (
     QMenu,
     QMessageBox,
     QPushButton,
+    QSizePolicy,
     QStackedWidget,
     QToolButton,
     QVBoxLayout,
@@ -45,8 +46,11 @@ class Segmented(QWidget):
     def __init__(self, options: list[tuple[str, str]], current: str, on_pick, small: bool = False):
         super().__init__()
         h = QHBoxLayout(self)
-        h.setContentsMargins(0, 0, 0, 0)
-        h.setSpacing(0)
+        self.setObjectName("Track")                         # a rounded track with the pick as a pill
+        self.setAttribute(Qt.WidgetAttribute.WA_StyledBackground, True)
+        self.setSizePolicy(QSizePolicy.Policy.Maximum, QSizePolicy.Policy.Fixed)
+        h.setContentsMargins(3, 3, 3, 3)
+        h.setSpacing(2)
         self.group = QButtonGroup(self)
         self.buttons: dict[str, QPushButton] = {}
         for value, text in options:

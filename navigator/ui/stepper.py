@@ -62,21 +62,28 @@ class RouteStepper(QWidget):
         qp.setRenderHint(QPainter.RenderHint.Antialiasing)
         pts = self._points()
         # route line: solid where sailed, dashed where still ahead
+        sailed = QColor(p.accent)                            # the sailed route: one solid colour
         for i in range(len(pts) - 1):
-            pen = QPen(QColor(p.accent if i < self.reached else p.border))
-            pen.setWidthF(2.4 if i < self.reached else 1.6)
-            if i >= self.reached:
-                pen.setStyle(Qt.PenStyle.DashLine)
-            qp.setPen(pen)
+            if i < self.reached:
+                for w, a in ((9, 0.10), (5, 0.18)):
+                    halo = QColor(p.accent)
+                    halo.setAlphaF(a)
+                    qp.setPen(QPen(halo, w, Qt.PenStyle.SolidLine, Qt.PenCapStyle.RoundCap))
+                    qp.drawLine(pts[i], pts[i + 1])
+                qp.setPen(QPen(sailed, 2.6, Qt.PenStyle.SolidLine, Qt.PenCapStyle.RoundCap))
+            else:
+                qp.setPen(QPen(QColor(p.border), 1.6, Qt.PenStyle.DashLine))
             qp.drawLine(pts[i], pts[i + 1])
         f = QFont(theme.FAMILIES[0])
         f.setFamilies(theme.FAMILIES)
         for i, pt in enumerate(pts):
             done, cur, open_ = i < self.current, i == self.current, i <= self.reached
             if cur:
+                ring = QColor(p.accent)
+                ring.setAlphaF(0.22)
                 qp.setPen(Qt.PenStyle.NoPen)
-                qp.setBrush(QColor(p.shallow))
-                qp.drawEllipse(pt, 15, 15)
+                qp.setBrush(ring)
+                qp.drawEllipse(pt, 16, 16)
                 pen = QPen(QColor(p.accent))
                 pen.setWidthF(2.6)
                 qp.setPen(pen)
@@ -95,7 +102,7 @@ class RouteStepper(QWidget):
                 pen = QPen(QColor(p.accent if open_ else p.faint))
                 pen.setWidthF(1.8)
                 qp.setPen(pen)
-                qp.setBrush(QColor(p.accent if done else (p.panel if open_ else p.bg)))
+                qp.setBrush(sailed if done else QColor(p.panel if open_ else p.bg))
                 r = 7.5 if i == self._hover and open_ else 6.5
                 qp.drawEllipse(pt, r, r)
             f.setPointSizeF(9.2)
