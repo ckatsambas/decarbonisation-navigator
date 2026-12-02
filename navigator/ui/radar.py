@@ -148,7 +148,8 @@ class ProfileRadar(AnimatedChart):
                 g.setFont(theme.ui_font(9.5, QFont.Weight.DemiBold))
                 g.setPen(QColor(color) if emph else theme.c("text"))
                 fm = QFontMetricsF(g.font())
-                g.drawText(QRectF(cw * c_ + 8, 40 + ch * r_ - 30, cw - 16, 20), Qt.AlignmentFlag.AlignCenter,
+                top = cy - rad - 26 - fm.height()                 # right above its own radar, not under the last row
+                g.drawText(QRectF(cw * c_ + 8, top, cw - 16, fm.height() + 2), Qt.AlignmentFlag.AlignCenter,
                            fm.elidedText(name, Qt.TextElideMode.ElideRight, cw - 16))
                 self._draw_frame(g, cx, cy, rad, self.short, 7.5)
                 path = polygon(cx, cy, rad, vals[s], n)
