@@ -350,11 +350,13 @@ def test_wap_is_the_simple_way_and_feeds_smaa(win, qtbot, tmp_path):
         w.place(k, row)                                         # three empty rows under money: very much more
     r2 = pri.results["families"]
     assert r2.z[0] == WAP.LEVELS["very"] and r2.weights[0] / r2.weights[1] > r.weights[0] / r.weights[1]
-    assert not pri.share_panel.isHidden() and pri.result_panel.isHidden()      # one question at a time
-    pri.next_btn.click()
-    assert pri.stage == 1 and fam.isHidden() and not pri.levels["money"].isHidden()
+    assert not pri.rows[0].frame.isHidden() and pri.rows[1].frame.isHidden() and pri.result_panel.isHidden()
+    pri.next_btn.click()                                        # the next question opens below; the first stays
+    assert pri.stage == 1 and not fam.isHidden() and not pri.levels["money"].isHidden()
+    assert not pri.rows[0].frame.isHidden() and not pri.rows[1].frame.isHidden() and pri.rows[2].frame.isHidden()
     pri.go_stage(3)
-    assert not pri.result_panel.isHidden() and pri.details.isHidden() and pri.left_col.isHidden()
+    assert not pri.result_panel.isHidden() and pri.details.isHidden() and pri.work.isHidden()
+    assert all(not r.frame.isHidden() for r in pri.rows)
     pri.details_btn.click()
     assert not pri.details.isHidden()
     pri.go_stage(0)

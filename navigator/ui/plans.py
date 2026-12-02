@@ -22,13 +22,19 @@ from ..engine.plan import Plan
 from ..i18n import eur_short, language, num, pick, tr
 from . import theme
 from .charts import AnimatedChart, Morph, money_tick, nice_range, with_alpha
-from .maps import OPTION_COLORS, mix, red
+from .maps import OPTION_COLORS, mix, option_palette, red
 from .widgets import Panel, ReadMore, TrLabel, amp, label
 
 LETTERS = {"el": "ΑΒΓΔΕΖΗΘΙΚ", "en": "ABCDEFGHIJ"}
-GROUP_COLOR = {"operation": OPTION_COLORS[0], "hull": OPTION_COLORS[1], "propulsion": OPTION_COLORS[6],
-               "machinery": OPTION_COLORS[2], "wind": OPTION_COLORS[5], "fuel": OPTION_COLORS[3],
-               "capture": OPTION_COLORS[4]}
+GROUP_SLOT = {"operation": 0, "hull": 1, "propulsion": 6, "machinery": 2, "wind": 5, "fuel": 3, "capture": 4}
+
+
+GROUP_COLOR = {g: OPTION_COLORS[i] for g, i in GROUP_SLOT.items()}     # the PDF report keeps its fixed set
+
+
+def group_color(group: str) -> str:
+    slot = GROUP_SLOT.get(group)
+    return option_palette()[slot] if slot is not None else "#888888"
 
 
 def letter(i: int) -> str:
@@ -500,7 +506,7 @@ class PlansPanel(Panel):
                                 capex=eur_short(a.capex_eur), payback=str(a.payback_year or "–"),
                                 mac=num(a.cost_per_t) if a.cost_per_t is not None else "–"))
         st = self.settings()
-        rows = [(self.name_of(k), y, GROUP_COLOR.get(self.options.lib[k].group, "#888888")) for k, y in r.plan.installs]
+        rows = [(self.name_of(k), y, group_color(self.options.lib[k].group)) for k, y in r.plan.installs]
         self.timeline.set_data(rows, (st.start, st.end or st.start + 19), (st.start, st.start + st.window - 1))
         self.add_btn.blockSignals(True)
         self.add_btn.setChecked(r.plan in self.chosen.values())

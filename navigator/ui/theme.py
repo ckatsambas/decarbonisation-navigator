@@ -1,7 +1,9 @@
-"""Visual identity (decision 0022).
+"""Visual identity (decisions 0022, 0023).
 
-'Olive' (light): the frame of the app in shades of olive, moss and bark; the work itself on an ecru
-sheet with white-ecru cards and dark olive ink. 'Terrain' (dark, default): near-black with a green
+'Glacier' (light): only colours taken from a photograph of the Earth from orbit: the frame in ocean
+blue and the charcoal of space, the work on a cloud-white sheet with ice-white cards and deep-ocean
+ink, steel blue for selections, the grey sand of land as the second neutral. Limits and the first
+option take the deepest ocean ink (the photograph has no warm colour). 'Terrain' (dark, default): near-black with a green
 cast, mint for the data, and orange only as the exception (limits and the option that comes first).
 Colours are flat: no gradients. Every colour in the interface comes from the palette or from the
 categorical set in `maps`. The regimes keep fixed shades of one hue in every chart.
@@ -50,6 +52,8 @@ class Palette:
     ramp_hue: float = 0.44        # one-hue pictures: hue, saturation, lightness from → to
     ramp_sat: float = 0.6
     ramp_l: tuple[float, float] = (0.86, 0.36)
+    cats: tuple[str, ...] = ()          # the categorical set for options; empty = the shared set in `maps`
+    families: tuple[str, ...] = ()      # money, climate, technology, operations, regulation; empty = shared
 
 
 TERRAIN = Palette(                     # terrain at night: green-black, mint data, orange as the exception
@@ -61,19 +65,23 @@ TERRAIN = Palette(                     # terrain at night: green-black, mint dat
     hero_text="#04140D", sheet="#101412", chrome_text="#E9EFEB", chrome_muted="#8E9C95", chrome2="#090B0A",
     alert="#F2913D", ramp_hue=0.44, ramp_sat=0.62, ramp_l=(0.86, 0.34))
 
-OLIVE = Palette(                       # olive grove: olive, moss and bark frame; ecru sheet and cards
-    name="light", bg="#5B6853", sidebar="#4C5746", panel="#FBF8F1", panel_alt="#EFE8DA",
-    border="#DCD2BE", text="#2C3127", muted="#626553", faint="#9A9683",
-    accent="#56724A", accent_text="#FFFFFF", good="#4E7F45", warn="#B7791F", bad="#B5523B",
-    grid="#E7E0D0", ets="#3D5533", fueleu="#7E9769", imo="#C2CDA9",
-    contour="#66735D", shallow="#E4E7D3", accent2="#56724A", hero_a="#4F6B43", hero_b="#4F6B43",
-    hero_text="#FFFFFF", sheet="#F1EBDE", chrome_text="#F4EFE3", chrome_muted="#D2CBB6", chrome2="#5E5442", chrome_accent="#D3E4C2",
-    alert="#B5523B", ramp_hue=0.26, ramp_sat=0.32, ramp_l=(0.22, 0.80))
+GLACIER = Palette(                     # the Earth from orbit: cloud white, ice, steel blue, ocean, space, land
+    name="light", bg="#2F3F4B", sidebar="#1F2328", panel="#F7F9FA", panel_alt="#E3E9ED",
+    border="#CAD5DC", text="#1E2A33", muted="#52626E", faint="#8D9CA7",
+    accent="#46677F", accent_text="#FFFFFF", good="#5E8399", warn="#8F8574", bad="#1E2A33",
+    grid="#E1E7EB", ets="#2C4354", fueleu="#6F8EA3", imo="#B3C7D4",
+    contour="#3A4B58", shallow="#DCE6EC", accent2="#46677F", hero_a="#3E5C72", hero_b="#3E5C72",
+    hero_text="#FFFFFF", sheet="#EDF1F3", chrome_text="#EEF2F4", chrome_muted="#A3B5C2", chrome2="#252E36",
+    chrome_accent="#C9DCE7", alert="#1E2A33", ramp_hue=0.57, ramp_sat=0.26, ramp_l=(0.22, 0.80),
+    cats=("#46677F", "#8C8A84", "#9FB9CA", "#2F3F4B", "#B5ADA0", "#6F8EA3", "#5A5F66", "#C9D6DE"),
+    families=("#8C8A84", "#46677F", "#9FB9CA", "#2F3F4B", "#B5ADA0"))
 
-DEEP, HARBOUR = TERRAIN, OLIVE         # names of decision 0020, kept for callers
-CHART, NIGHT = OLIVE, TERRAIN           # old names, kept for callers
+OLIVE = GLACIER                        # name of decision 0022, kept for callers
 
-PALETTES = {p.name: p for p in (OLIVE, TERRAIN)}
+DEEP, HARBOUR = TERRAIN, GLACIER         # names of decision 0020, kept for callers
+CHART, NIGHT = GLACIER, TERRAIN           # old names, kept for callers
+
+PALETTES = {p.name: p for p in (GLACIER, TERRAIN)}
 DEFAULT = TERRAIN
 _current: Palette = DEFAULT
 
@@ -278,6 +286,12 @@ QPushButton#StepPill[state="current"] {{ background: {hero_h}; color: {p.hero_te
 QPushButton#StepPill[state="done"] {{ color: {p.accent}; border: 1px solid {p.accent}; }}
 QPushButton#StepPill:hover {{ border: 1px solid {p.accent}; }}
 #StepLine {{ background: {p.border}; }}
+QFrame#StageRow {{ background: transparent; border: 1px solid {p.border}; border-radius: 20px; }}
+QFrame#StageRowCurrent {{ background: {rgba(p.accent, 0.05)}; border: 1px solid {p.accent}; border-radius: 20px; }}
+#StageNum, #StageNumDone {{ min-width: 28px; max-width: 28px; min-height: 28px; max-height: 28px; border-radius: 14px;
+    font-weight: 700; font-size: 10pt; }}
+#StageNum {{ background: {hero_h}; color: {p.hero_text}; }}
+#StageNumDone {{ background: {p.panel_alt}; color: {p.muted}; border: 1px solid {p.border}; }}
 #StageQuestion {{ color: {p.text}; font-size: 16pt; font-weight: 700; padding: 4px 0 2px 2px; }}
 #StageSay {{ color: {p.muted}; font-size: 10.5pt; }}
 /* ---------- the vessel workbench (decision 0019) */

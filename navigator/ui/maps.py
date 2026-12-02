@@ -30,6 +30,17 @@ FAMILY_COLORS = {"money": "#C79A45", "climate": "#5A9C7C", "technology": "#8379B
                  "regulation": "#B8728A"}
 
 
+def option_palette() -> list[str]:
+    cats = theme.current().cats
+    return list(cats) if cats else OPTION_COLORS
+
+
+def family_colors() -> dict[str, str]:
+    fam = theme.current().families
+    keys = ("money", "climate", "technology", "operations", "regulation")
+    return dict(zip(keys, fam, strict=True)) if fam else FAMILY_COLORS
+
+
 def ramp(n: int) -> list[str]:
     """n shades of the palette's one hue for one picture (moss on Olive, mint on Terrain), from the
     end that stands out most against the cards to the softest. Steps run in lightness at a steady
@@ -56,7 +67,7 @@ def option_colors(keys: list[str], best: str | None, reference: str) -> list[str
         elif key == reference:
             out.append(REFERENCE)
         else:
-            out.append(OPTION_COLORS[k % len(OPTION_COLORS)])
+            out.append(option_palette()[k % len(option_palette())])
             k += 1
     return out
 
@@ -86,7 +97,7 @@ class RankBubbles(AnimatedChart):
             self._m.new = None
         self.names, self.expected = list(names), list(expected)
         self.best, self.reference, self.labels = best, reference, labels
-        self.colors = list(colors) if colors else [red() if i == best else OPTION_COLORS[i % 8] for i in range(len(names))]
+        self.colors = list(colors) if colors else [red() if i == best else option_palette()[i % 8] for i in range(len(names))]
         self._m.set(np.asarray(matrix, float), self._t)
         self.setMinimumHeight(self.TOP + self.ROW * len(self.names) + 16)
         self._start()

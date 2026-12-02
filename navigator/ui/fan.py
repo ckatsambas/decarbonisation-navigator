@@ -18,7 +18,7 @@ from . import theme
 from .charts import AnimatedChart, Morph, money_tick, nice_range, with_alpha
 from .maps import red
 
-GAIN = {"light": "#4F6B43", "dark": "#3DDCAA"}
+GAIN = {"light": "#46677F", "dark": "#3DDCAA"}
 
 
 def smooth_path(xs, ys) -> QPainterPath:

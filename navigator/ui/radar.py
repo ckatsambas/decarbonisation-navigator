@@ -203,7 +203,12 @@ class ProfileRadar(AnimatedChart):
 # ------------------------------------------------------------------ ship's radar
 SCREEN = "#03140D"
 PHOSPHOR = "#46F08F"
-AMBER = "#F2B544"
+AMBER_DARK = "#F2B544"
+
+
+def amber() -> str:
+    """Weight sets for which another option wins: amber on Terrain, the grey sand of land on Glacier."""
+    return theme.current().warn if theme.current().name == "light" else AMBER_DARK
 
 
 class WeightRadar(AnimatedChart):
@@ -354,14 +359,14 @@ class WeightRadar(AnimatedChart):
             clip.addEllipse(QPointF(cx, cy), rad + 2, rad + 2)
             g.setClipPath(clip)
             g.setBrush(Qt.BrushStyle.NoBrush)
-            g.setPen(QPen(with_alpha(AMBER, 0.05), 1))
+            g.setPen(QPen(with_alpha(amber(), 0.05), 1))
             g.drawPath(lose)
             g.setPen(QPen(with_alpha(ph, 0.045), 1))
             g.drawPath(win)
             g.setClipping(False)
         g.setFont(theme.ui_font(8.5))
         y = 8.0
-        for col, txt in ((QColor(red()), self.texts[0]), (ph, self.texts[1]), (QColor(AMBER), self.texts[2])):
+        for col, txt in ((QColor(red()), self.texts[0]), (ph, self.texts[1]), (QColor(amber()), self.texts[2])):
             if not txt:
                 continue
             g.setPen(Qt.PenStyle.NoPen)
@@ -396,7 +401,7 @@ class WeightRadar(AnimatedChart):
                 delta = (self._sweep - spoke(i, n)) % (2 * math.pi)
                 glow = math.exp(-delta / 1.1) if anim.enabled() else 0.4
                 good, bad = blips[i]
-                g.setPen(QPen(with_alpha(AMBER, 0.18 + 0.7 * glow), 2.6))
+                g.setPen(QPen(with_alpha(amber(), 0.18 + 0.7 * glow), 2.6))
                 g.drawPoints(bad)
                 g.setPen(QPen(with_alpha(ph, 0.22 + 0.75 * glow), 2.6))
                 g.drawPoints(good)
@@ -447,6 +452,6 @@ class WeightRadar(AnimatedChart):
             rows.append(f"<span style='color:{PHOSPHOR}'>●</span> {pct(lo, 1)} – {pct(hi, 1)}")
         if (~w).any():
             lo, hi = np.quantile(c[~w], [0.05, 0.95])
-            rows.append(f"<span style='color:{AMBER}'>●</span> {pct(lo, 1)} – {pct(hi, 1)}")
+            rows.append(f"<span style='color:{amber()}'>●</span> {pct(lo, 1)} – {pct(hi, 1)}")
         QToolTip.showText(e.globalPosition().toPoint(), "<br>".join(rows), self)
 

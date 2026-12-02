@@ -30,7 +30,7 @@ from ...i18n import eur_short, num, pct, tr
 from .. import theme
 from ..charts import Switchable
 from ..fan import FanChart
-from ..maps import FAMILY_COLORS, PriorityMap, RankBubbles, option_colors
+from ..maps import PriorityMap, RankBubbles, family_colors, option_colors
 from ..radar import ProfileRadar, WeightRadar
 from ..surface3d import Surface3D
 from ..widgets import Flow, Panel, ReadMore, TrLabel, amp, label
@@ -286,7 +286,7 @@ class StepDecision(Page):
         z = RK.minmax(x, C.MAXIMISE)
         axes = [tr(f"crit.{c.key}") for c in C.CRITERIA]
         short = [tr(f"crit.short.{c.key}") for c in C.CRITERIA]
-        fam_cols = [FAMILY_COLORS[c.family] for c in C.CRITERIA]
+        fam_cols = [family_colors()[c.family] for c in C.CRITERIA]
         series = []
         for i in order:
             a = self.alts[i]
@@ -332,7 +332,7 @@ class StepDecision(Page):
             wins = (z @ w.T).argmax(axis=0) == best
             share = float(wins.mean())
             self.radar.set_data([tr(f"crit.short.{c.key}") for c in C.CRITERIA], [c.family for c in C.CRITERIA],
-                                [FAMILY_COLORS[c.family] for c in C.CRITERIA], base, w, wins,
+                                [family_colors()[c.family] for c in C.CRITERIA], base, w, wins,
                                 (tr("dec.radar.you"), tr("dec.radar.holds", best=names[best], share=pct(share)),
                                  tr("dec.radar.flips", share=pct(1 - share))))
             self.map_note.setText(tr("dec.radar.note" + self._wap_suffix(), best=names[best], share=pct(share)))

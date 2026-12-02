@@ -10,9 +10,13 @@ model a weight means "how much this difference matters", not importance in the a
 """
 from __future__ import annotations
 
+from types import SimpleNamespace
+
 import numpy as np
-from PySide6.QtCore import Qt, Signal
+from PySide6.QtCore import Qt, QTimer, Signal
 from PySide6.QtWidgets import (
+    QFrame,
+    QGraphicsOpacityEffect,
     QGridLayout,
     QHBoxLayout,
     QHeaderView,
@@ -28,10 +32,10 @@ from ...engine.mcda import criteria as C
 from ...engine.mcda import wap as WAP
 from ...engine.mcda import weights as W
 from ...i18n import eur_short, num, pct, tr
-from .. import theme
+from .. import anim, theme
 from ..charts import HBarChart, Switchable
 from ..judgement import ClickScale, PairMatrix, WeightBar, ratio
-from ..maps import FAMILY_COLORS, ramp, red
+from ..maps import family_colors, ramp, red
 from ..radar import ProfileRadar
 from ..wap_input import LEVEL_OF, MethodChooser, ShareDonut, Stepper, TopTiles, WapBlock, compare_sentence, rank_colors
 from ..widgets import Panel, ReadMore, TrLabel, label
@@ -377,6 +381,7 @@ class StepPriorities(Page):
         sv.addLayout(qrow)
         sv.addWidget(ReadMore("pri.wap.howto"))
         left.addWidget(self.stage_head)
+        self.left_lay = left
         self.levels = {k: Level(k, items) for k, items in LEVELS.items()}
         for lv in self.levels.values():
             left.addWidget(lv)
@@ -388,6 +393,7 @@ class StepPriorities(Page):
 
         right = QVBoxLayout()
         right.setSpacing(16)
+        self.right_lay = right
         self.share_panel = Panel("pri.share")               # WAP: the shares, live
         self.donut = ShareDonut()
         self.share_panel.body.addWidget(self.donut)
@@ -442,6 +448,47 @@ class StepPriorities(Page):
         row.setContentsMargins(0, 0, 0, 0)
         self.lay.addWidget(self.work)
 
+        # WAP: the questions stack downwards; a finished one stays on screen above the next (decision 0023)
+        self.wap_box = QWidget()
+        wv = QVBoxLayout(self.wap_box)
+        wv.setContentsMargins(0, 0, 0, 0)
+        wv.setSpacing(18)
+        wv.addWidget(ReadMore("pri.wap.howto"))
+        self.rows: list[SimpleNamespace] = []
+        for i in range(len(LEVELS)):
+            frame = QFrame()
+            frame.setObjectName("StageRow")
+            rv = QVBoxLayout(frame)
+            rv.setContentsMargins(20, 16, 20, 18)
+            rv.setSpacing(12)
+            head = QHBoxLayout()
+            head.setSpacing(12)
+            badge = label(str(i + 1), "StageNum")
+            badge.setAlignment(Qt.AlignmentFlag.AlignCenter)
+            head.addWidget(badge, 0, Qt.AlignmentFlag.AlignVCenter)
+            q = label("", "StageQuestion", wrap=True)
+            head.addWidget(q, 1)
+            rv.addLayout(head)
+            body = QHBoxLayout()
+            body.setSpacing(16)
+            slot = QVBoxLayout()
+            slot.setContentsMargins(0, 0, 0, 0)
+            body.addLayout(slot, 3)
+            side = Panel("pri.share")
+            donut = ShareDonut()
+            say = label("", "StageSay", wrap=True)
+            side.body.addWidget(donut)
+            side.body.addWidget(say)
+            side.body.addStretch(1)
+            body.addWidget(side, 2)
+            rv.addLayout(body)
+            wv.addWidget(frame)
+            self.rows.append(SimpleNamespace(frame=frame, badge=badge, q=q, slot=slot, donut=donut, say=say))
+        self.wap_result = QVBoxLayout()
+        self.wap_result.setContentsMargins(0, 0, 0, 0)
+        wv.addLayout(self.wap_result)
+        self.lay.addWidget(self.wap_box)
+
         self.nav = QWidget()                                # WAP: back / next
         nv = QHBoxLayout(self.nav)
         nv.setContentsMargins(0, 4, 0, 0)
@@ -486,14 +533,25 @@ class StepPriorities(Page):
         self.change_btn.setText(tr("pri.change"))
         self.stepper.setVisible(on and wap)
         self.nav.setVisible(on and wap)
-        self.stage_head.setVisible(on and wap and self.stage < 3)
-        self.share_panel.setVisible(on and wap and self.stage < 3)
+        self._place(wap)
+        self.work.setVisible(on and not wap)
+        self.wap_box.setVisible(on and wap)
+        self.stage_head.setVisible(False)
+        self.share_panel.setVisible(False)
         self.result_panel.setVisible(not wap or self.stage == 3)
-        self.left_col.setVisible(not wap or self.stage < 3)
-        for i, lv in enumerate(self.levels.values()):
-            lv.setVisible(not wap or i == self.stage)
+        for i, (row, lv) in enumerate(zip(self.rows, self.levels.values(), strict=True)):
+            lv.setVisible(True)
             lv.title.setVisible(not wap)
             lv.status.setVisible(not wap)
+            row.frame.setVisible(wap and i <= self.stage)
+            row.q.setText(tr(f"pri.stage.q.{list(LEVELS)[i]}"))
+            current = i == self.stage
+            for w, name in ((row.frame, "StageRowCurrent" if current else "StageRow"),
+                            (row.badge, "StageNum" if current else "StageNumDone")):
+                if w.objectName() != name:
+                    w.setObjectName(name)
+                    w.style().unpolish(w)
+                    w.style().polish(w)
         self.summary.setVisible(wap)
         self.tiles.setVisible(wap)
         self.details_btn.setVisible(wap)
@@ -508,7 +566,20 @@ class StepPriorities(Page):
         self.next_btn.setVisible(self.stage < 3)
         self._details_label()
 
+    def _place(self, wap: bool) -> None:
+        """The ladders and the result sit in the stacked rows for WAP, in two columns for BWM and AHP."""
+        for i, (row, lv) in enumerate(zip(self.rows, self.levels.values(), strict=True)):
+            if wap and lv.parentWidget() is not row.frame:
+                row.slot.addWidget(lv)
+            elif not wap and lv.parentWidget() is row.frame:
+                self.left_lay.insertWidget(1 + i, lv)
+        if wap and self.result_panel.parentWidget() is not self.wap_box:
+            self.wap_result.addWidget(self.result_panel)
+        elif not wap and self.result_panel.parentWidget() is self.wap_box:
+            self.right_lay.insertWidget(1, self.result_panel)
+
     def go_stage(self, i: int) -> None:
+        before = self.stage
         self.stage = int(min(max(i, 0), 3))
         self.seen.add(self.stage)
         self.seen |= set(range(self.stage))
@@ -516,6 +587,20 @@ class StepPriorities(Page):
             self.show_details(False)
         self._show_chosen()
         self._show_share()
+        if self.chosen == "wap" and self.stage > before:            # the new question fades in below
+            new = self.rows[self.stage].frame if self.stage < 3 else self.result_panel
+            if anim.enabled():
+                fx = QGraphicsOpacityEffect(new)
+                new.setGraphicsEffect(fx)
+
+                def fade(v: float, w=new, e=fx) -> None:
+                    if w.graphicsEffect() is not e:                  # replaced or removed meanwhile
+                        return
+                    e.setOpacity(v)
+                    if v >= 1.0:
+                        w.setGraphicsEffect(None)
+                anim.tween(new, 0.0, 1.0, fade, ms=260, key="_fade")
+            QTimer.singleShot(60, lambda: self.ensureWidgetVisible(new, 0, 40))
 
     def show_details(self, on: bool) -> None:
         self.details.setVisible(on)
@@ -526,14 +611,14 @@ class StepPriorities(Page):
 
     def _show_share(self) -> None:
         """WAP: the donut, legend and sentence of the question on screen."""
-        if self.chosen != "wap" or self.stage >= 3 or not self.results:
+        if self.chosen != "wap" or not self.results:
             return
-        key = list(LEVELS)[self.stage]
-        items, res = LEVELS[key], self.results[key]
-        names = [item_name(k) for k in items]
-        colors = rank_colors(res, len(items))
-        self.donut.set_data(names, res.weights, colors)
-        self.say.setText(compare_sentence(items, res, item_name))
+        for i, key in enumerate(LEVELS):                              # every question on screen keeps its own
+            if i > self.stage or key not in self.results:
+                continue
+            items, res = LEVELS[key], self.results[key]
+            self.rows[i].donut.set_data([item_name(k) for k in items], res.weights, rank_colors(res, len(items)))
+            self.rows[i].say.setText(compare_sentence(items, res, item_name))
 
     def _show_summary(self) -> None:
         """WAP, last step: the three criteria that weigh most, and how stable the answers are."""
@@ -606,7 +691,7 @@ class StepPriorities(Page):
         step = 0.05 if top < 0.3 else 0.1
         top = step * np.ceil(top / step)
         self.radar.set_data([tr(f"crit.{c.key}") for c in C.CRITERIA], [tr(f"crit.short.{c.key}") for c in C.CRITERIA],
-                            [FAMILY_COLORS[c.family] for c in C.CRITERIA],
+                            [family_colors()[c.family] for c in C.CRITERIA],
                             [(n, np.asarray(w) / top, c, e, [pct(v, 1) for v in w]) for n, w, c, e in sets],
                             ring_fmt=lambda k: pct(k * top))
 

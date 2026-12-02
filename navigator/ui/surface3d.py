@@ -25,7 +25,11 @@ from .maps import mix, red
 
 N = 32
 HEIGHT = 0.40
-COOL = "#4E79A7"
+COOL_DARK = "#4E79A7"
+
+
+def cool() -> str:
+    return theme.current().accent if theme.current().name == "light" else COOL_DARK
 LIGHT = np.array([-0.35, -0.45, 0.82]) / np.linalg.norm([-0.35, -0.45, 0.82])
 
 
@@ -128,17 +132,17 @@ class Surface3D(AnimatedChart):
         def rgb(c):
             q = QColor(c)
             return np.array([q.red(), q.green(), q.blue()], float)
-        hot, cool, panel = rgb(red()), rgb(COOL), rgb(p.panel)
+        hot, chill, panel = rgb(red()), rgb(cool()), rgb(p.panel)
         k = np.abs(np.clip(h, -1, 1))[:, None] ** 0.7
         warm = (panel + (hot - panel) * 0.30) + (hot - (panel + (hot - panel) * 0.30)) * k
-        cold = (panel + (cool - panel) * 0.30) + (cool - (panel + (cool - panel) * 0.30)) * k
+        cold = (panel + (chill - panel) * 0.30) + (chill - (panel + (chill - panel) * 0.30)) * k
         return np.where((h >= 0)[:, None], warm, cold)
 
     def _colour(self, h: float, light: float, p) -> QColor:
         if h >= 0:
             c = mix(mix(red(), p.panel, 0.70), red(), min(h, 1.0) ** 0.7)
         else:
-            c = mix(mix(COOL, p.panel, 0.70), COOL, min(-h, 1.0) ** 0.7)
+            c = mix(mix(cool(), p.panel, 0.70), cool(), min(-h, 1.0) ** 0.7)
         return QColor(int(c.red() * light), int(c.green() * light), int(c.blue() * light))
 
     def paintEvent(self, _e) -> None:  # noqa: N802 - Qt API
@@ -168,7 +172,7 @@ class Surface3D(AnimatedChart):
         sea = QPolygonF([QPointF(sx[k], sy[k]) for k in range(3)])
         # floor shadow of the sea, then the sunken land, the sea surface, the land above
         g.setPen(Qt.PenStyle.NoPen)
-        g.setBrush(with_alpha(COOL, 0.08))
+        g.setBrush(with_alpha(cool(), 0.08))
         g.drawPolygon(sea)
         sunk = h < 0
         g.setRenderHint(QPainter.RenderHint.Antialiasing, False)
@@ -181,8 +185,8 @@ class Surface3D(AnimatedChart):
                                          QPointF(X[k, 2], Y[k, 2])]))
             if group is not None and len(group) and sunk[group[0]]:
                 g.setRenderHint(QPainter.RenderHint.Antialiasing, True)
-                g.setPen(QPen(with_alpha(COOL, 0.7), 1.2))
-                g.setBrush(with_alpha("#B9C9A3" if p.name == "light" else "#1F6B55", 0.42))
+                g.setPen(QPen(with_alpha(cool(), 0.7), 1.2))
+                g.setBrush(with_alpha("#B3C7D4" if p.name == "light" else "#1F6B55", 0.42))
                 g.drawPolygon(sea)
                 g.setRenderHint(QPainter.RenderHint.Antialiasing, False)
         g.setRenderHint(QPainter.RenderHint.Antialiasing, True)

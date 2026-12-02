@@ -43,10 +43,10 @@ SHIP = {
              "deck": "#3A4842", "super": "#D7E0DB", "funnel": "#1A221F", "band": "#3DDCAA", "hatch": "#4B5C54",
              "edge": "#0A0D0C", "boxes": ["#2A7D66", "#3E4C46", "#7E8F87", "#1E5C4B", "#B86D2E", "#4FAE8E", "#55635C"],
              "foam": "#CFEFE3"},
-    "light": {"sea": "#C7D1BC", "sea_line": "#56724A", "hull": "#3C4837", "boot": "#22271F", "anti": "#94553F",
-              "deck": "#9AA08A", "super": "#FBF8F1", "funnel": "#2C3127", "band": "#B7791F", "hatch": "#6E7A62",
-              "edge": "#2C3127", "boxes": ["#8A5A44", "#4F6B43", "#B7791F", "#5E7A8A", "#9A9683", "#6B4E3D"],
-              "foam": "#FBF8F1"},
+    "light": {"sea": "#B4C4CF", "sea_line": "#2F3F4B", "hull": "#2F3F4B", "boot": "#1F2328", "anti": "#8C8A84",
+              "deck": "#8FA3B1", "super": "#F7F9FA", "funnel": "#1F2328", "band": "#9FB9CA", "hatch": "#5E7486",
+              "edge": "#1F2328", "boxes": ["#2F3F4B", "#6F8EA3", "#B3C7D4", "#8C8A84", "#46677F", "#B5ADA0"],
+              "foam": "#F7F9FA"},
 }
 
 
