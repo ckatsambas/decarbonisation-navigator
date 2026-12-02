@@ -12,6 +12,7 @@ from ...i18n import eur_short, num, pct, tr
 from .. import anim, theme
 from ..charts import StackedBarChart, Switchable
 from ..donut import Donut3D
+from ..nodes import NodeFlow
 from ..widgets import Flow, Fold, Panel, ReadMore, TrLabel, amp, label
 from .base import Page
 from .regulation import Inputs, Results, spin
@@ -92,6 +93,12 @@ class StepPosition(Page):
         sc.column(TrLabel("pos.baseline", "SectionTitle"), self.base, self.base_more)
         self.lay.addWidget(sc)
 
+        # --- the flow: emissions → cost under each regulation → total → milestones (decision 0021)
+        self.flow_panel = Panel("map.flow.exposure")
+        self.flow = NodeFlow(min_h=330, node_w=210)
+        self.flow_panel.body.addWidget(self.flow)
+        self.lay.addWidget(self.flow_panel)
+
         # --- four numbers
         nums = Flow(hspacing=14, fill=True)
         self.n_total = BigNumber("kpi.total", a=YEARS[0], b=YEARS[-1])
@@ -109,8 +116,14 @@ class StepPosition(Page):
         self.n_cii.body.addWidget(self.size_note)
         self.size_more = ReadMore("pos.size.more", low="", likely="", high="", unit="", method="")
         self.n_cii.body.addWidget(self.size_more)
-        for n in (self.n_total, self.n_2030, self.n_2035, self.n_cii):
-            nums.add(n)
+        for n in (self.n_total, self.n_2030, self.n_2035):
+            n.hide()                                       # their figures are on the flow now
+        self.n_cii.caption.hide()                          # the rating is on the flow; the capacity stays here
+        self.n_cii.value.hide()
+        self.n_cii.setObjectName("Plain")
+        self.n_cii.body.setContentsMargins(0, 0, 0, 0)
+        self.n_cii.setMaximumWidth(420)
+        nums.add(self.n_cii)
         self.lay.addWidget(nums)
         self.estimate = TrLabel("ww.method.estimated", "Estimate")
         self.lay.addWidget(self.estimate)
@@ -226,6 +239,8 @@ class StepPosition(Page):
         self.donut.set_data([(n, v, c, eur_short(v)) for n, v, c in parts if v > 0],
                             tr("pos.donut.caption", a=years[0], b=years[-1], total=eur_short(sum(v for _n, v, _c in parts))),
                             tr("pos.donut.empty"))
+        from ..projectmap import exposure_graph
+        self.flow.set_graph(exposure_graph(self))
         self.computed.emit()
 
     @staticmethod

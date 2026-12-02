@@ -3,11 +3,13 @@ on the right a collapsible panel with what the step means for the vessel (decisi
 automatic."""
 from __future__ import annotations
 
-from PySide6.QtCore import QTimer, Signal
+from PySide6.QtCore import Qt, QTimer, Signal
 from PySide6.QtWidgets import QFrame, QHBoxLayout, QPushButton, QStackedWidget, QVBoxLayout, QWidget
 
 from ..data.projects import Project, ProjectStore
 from ..i18n import tr
+from .nodes import NodeFlow
+from .pages.base import Page
 from .pages.decision import StepDecision
 from .pages.options import StepOptions
 from .pages.position import StepPosition
@@ -18,6 +20,17 @@ from .state import AppState
 from .stepper import RouteStepper
 from .widgets import amp, label, size_label
 from .workbench import IntelPanel
+
+
+class MapPage(Page):
+    """The project as one flow: each column a step, a click opens it (decision 0021)."""
+    title_key = "map.title"
+
+    def __init__(self):
+        super().__init__()
+        self.flow = NodeFlow(min_h=560, node_w=190)
+        self.lay.addWidget(self.flow, 1)
+
 
 STEP_KEYS = ["step.1", "step.2", "step.3", "step.4", "step.5", "step.6"]
 
@@ -41,10 +54,17 @@ class ProjectView(QWidget):
         v.setSpacing(0)
         bar = QFrame()
         bar.setObjectName("StepBar")
-        bl = QVBoxLayout(bar)
+        bl = QHBoxLayout(bar)
         bl.setContentsMargins(24, 10, 24, 6)
+        bl.setSpacing(18)
+        self.map_btn = QPushButton()                       # the whole project as a flow of nodes (0021)
+        self.map_btn.setObjectName("MapToggle")
+        self.map_btn.setCheckable(True)
+        self.map_btn.setText(tr("map.toggle"))
+        self.map_btn.toggled.connect(self.show_map)
+        bl.addWidget(self.map_btn, 0, Qt.AlignmentFlag.AlignVCenter)
         self.stepper = RouteStepper(STEP_KEYS)
-        bl.addWidget(self.stepper)
+        bl.addWidget(self.stepper, 1)
         v.addWidget(bar)
         zones.addWidget(centre, 1)
         self.intel = IntelPanel()
@@ -65,10 +85,13 @@ class ProjectView(QWidget):
                       self.decision_step, self.report_step]
         for s in self.steps:
             self.stack.addWidget(s)
+        self.map_page = MapPage()
+        self.map_page.flow.picked.connect(self._map_pick)
+        self.stack.addWidget(self.map_page)
         bv.addWidget(self.stack)
         v.addWidget(body, 1)
 
-        nav = QFrame()
+        nav = self.nav = QFrame()
         nav.setObjectName("NavBar")
         nl = QHBoxLayout(nav)
         nl.setContentsMargins(40, 12, 40, 12)
@@ -211,7 +234,11 @@ class ProjectView(QWidget):
         if not 0 <= i < len(self.steps) or i > min(max(reached, self.current), max(self.limit(), self.current)):
             return
         self.current = i
+        self.map_btn.blockSignals(True)
+        self.map_btn.setChecked(False)
+        self.map_btn.blockSignals(False)
         self.stack.setCurrentIndex(i)
+        self.nav.setVisible(True)
         self.stepper.set_state(i, min(reached, self.limit()))
         self._refresh_nav()
         if save:
@@ -236,9 +263,25 @@ class ProjectView(QWidget):
         super().resizeEvent(e)
         self.intel.fit(self.width())
 
+    def show_map(self, on: bool) -> None:
+        if on:
+            from .projectmap import project_map
+            self.map_page.flow.set_graph(project_map(self), replay=True)
+            self.stack.setCurrentWidget(self.map_page)
+        else:
+            self.stack.setCurrentIndex(self.current)
+        self.nav.setVisible(not on)
+
+    def _map_pick(self, step) -> None:
+        if isinstance(step, int):
+            self.go(step)
+
     def refresh_intel(self) -> None:
         """The vessel profile and the intelligence panel follow the step and every change upstream."""
         from . import intel
+        if self.map_btn.isChecked():
+            from .projectmap import project_map
+            self.map_page.flow.set_graph(project_map(self))
         name, _meta = intel.vessel_identity(self)
         model = getattr(self.options_step, "model", None) if self.state.has_ship else None
         self.ship_step.profile.set_model(model, name)
@@ -250,8 +293,11 @@ class ProjectView(QWidget):
         for s in self.steps:
             s.retranslate()
         self.stepper.update()
+        self.map_btn.setText(tr("map.toggle"))
         self.intel.set_open(self.intel.open)
         self._refresh_nav()
+        if self.map_btn.isChecked():
+            self.show_map(True)
 
     def on_theme(self) -> None:
         for s in self.steps:

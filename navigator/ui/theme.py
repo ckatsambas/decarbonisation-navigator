@@ -193,6 +193,10 @@ QPushButton#Link:hover {{ text-decoration: underline; }}
 /* ---------- project: steps */
 #StepBar {{ background: {p.bg}; border: none; }}
 #NavBar {{ background: {p.bg}; border-top: 1px solid {edge}; }}
+QPushButton#MapToggle {{ background: transparent; border: 1px solid {p.border}; border-radius: 15px; padding: 6px 16px;
+  color: {p.muted}; font-weight: 600; }}
+QPushButton#MapToggle:hover {{ color: {p.text}; border-color: {p.accent}; }}
+QPushButton#MapToggle:checked {{ background: {hero_g}; color: #FFFFFF; border: 1px solid {hero_g}; }}
 #StepHint {{ color: {p.faint}; font-size: 9pt; }}
 #Question {{ font-size: 24pt; font-weight: 700; letter-spacing: -0.3px; }}
 #QuestionLede {{ color: {p.muted}; font-size: 10.5pt; }}
