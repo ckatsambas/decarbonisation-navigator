@@ -74,6 +74,8 @@ def main() -> int:
 
     app = QApplication(sys.argv)
     app.setFont(theme.ui_font(10))
+    from .ui.workbench import app_icon
+    app.setWindowIcon(app_icon())
     settings = QSettings()
     lang = settings.value("language", i18n.DEFAULT)
     if lang in i18n.LANGUAGES:

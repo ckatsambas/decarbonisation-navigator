@@ -73,10 +73,26 @@ def c(name: str) -> QColor:
     return QColor(getattr(_current, name))
 
 
-FAMILIES = ["Segoe UI", "SF Pro Text", "Helvetica Neue", "Noto Sans", "DejaVu Sans"]
+FAMILIES = ["IBM Plex Sans", "Segoe UI", "SF Pro Text", "Helvetica Neue", "Noto Sans", "DejaVu Sans"]
+FONT_DIR = Path(__file__).with_name("fonts")
+_fonts_loaded = False
+
+
+def load_fonts() -> None:
+    """IBM Plex Sans (OFL, with Greek) ships with the app (decision 0019); loaded once a Qt app exists."""
+    global _fonts_loaded
+    if _fonts_loaded:
+        return
+    from PySide6.QtGui import QFontDatabase, QGuiApplication
+    if QGuiApplication.instance() is None:
+        return
+    for f in sorted(FONT_DIR.glob("*.ttf")):
+        QFontDatabase.addApplicationFont(str(f))
+    _fonts_loaded = True
 
 
 def ui_font(size: float = 10, weight: QFont.Weight = QFont.Weight.Normal) -> QFont:
+    load_fonts()
     f = QFont()
     f.setFamilies(FAMILIES)
     f.setPointSizeF(size)
@@ -106,6 +122,7 @@ def check_icon(p: Palette) -> str:
 
 def stylesheet(p: Palette) -> str:
     tick = check_icon(p)
+    intel_bg = p.panel
     return f"""
 * {{ outline: 0; }}
 QWidget {{ color: {p.text}; }}
@@ -205,6 +222,25 @@ QPushButton#StepPill:hover {{ border: 1px solid {p.accent}; }}
 #StepLine {{ background: {p.border}; }}
 #StageQuestion {{ color: {p.text}; font-size: 16pt; font-weight: 700; padding: 4px 0 2px 2px; }}
 #StageSay {{ color: {p.muted}; font-size: 10.5pt; }}
+/* ---------- the vessel workbench (decision 0019) */
+QFrame#Intel {{ background: {intel_bg}; border-left: 1px solid {p.border}; }}
+QToolButton#IntelToggle {{ color: {p.muted}; background: transparent; border: none; font-size: 15pt;
+    min-width: 26px; min-height: 40px; }}
+QToolButton#IntelToggle:hover {{ color: {p.accent}; }}
+#IntelList {{ background: transparent; }}
+#IntelKicker {{ color: {p.accent}; font-size: 9pt; font-weight: 600; }}
+#IntelHeading {{ color: {p.text}; font-size: 15pt; font-weight: 600; }}
+#IntelSub {{ color: {p.muted}; font-size: 9.5pt; }}
+QFrame#InsightInput {{ background: transparent; border: 1px dashed {p.border}; border-radius: 10px; }}
+QFrame#InsightCalc {{ background: {p.panel_alt}; border: 1px solid {p.border}; border-radius: 10px; }}
+QFrame#InsightAdvice {{ background: {p.shallow}; border: 1px solid {p.accent}; border-radius: 10px; }}
+#TagInput {{ color: {p.muted}; border: 1px solid {p.border}; border-radius: 8px; padding: 1px 8px; font-size: 8pt; }}
+#TagCalc {{ color: {p.text}; background: {p.panel}; border-radius: 8px; padding: 1px 8px; font-size: 8pt; }}
+#TagAdvice {{ color: {p.accent_text}; background: {p.accent}; border-radius: 8px; padding: 1px 8px; font-size: 8pt;
+    font-weight: 600; }}
+#InsightTitle {{ color: {p.muted}; font-size: 9.5pt; }}
+#InsightValue {{ color: {p.text}; font-size: 17pt; font-weight: 600; }}
+#InsightText {{ color: {p.text}; font-size: 9.5pt; }}
 QFrame#SettingsCard {{ background: {p.panel}; border: 1px solid {p.border}; border-radius: 14px; }}
 #SettingsTitle {{ color: {p.text}; font-size: 15pt; font-weight: 600; padding-bottom: 6px; }}
 #SettingLabel {{ color: {p.text}; font-size: 11pt; }}

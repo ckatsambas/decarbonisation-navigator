@@ -24,3 +24,4 @@ and what follows from it. These notes are the raw material for thesis chapter 6
 | [0016](0016-wap-weights.md) | Step 4: method chooser first; WAP on a one-movement ladder (LP ranges, barycentre, ASI) for beginners, BWM/AHP for intermediate/advanced users; SMAA samples the WAP polyhedron; PDF report flow layout with a layout check |
 | [0017](0017-settings-palette-titles.md) | Settings behind a gear; one nautical palette per mode with a shared categorical set; titles instead of questions; sentence case |
 | [0018](0018-gating-shades-checkboxes.md) | Steps need their inputs; earlier changes flow through; faster ticks; real checkboxes; one hue per picture; priorities without icons; settings dialog |
+| [0019](0019-workbench.md) | Vessel profile on step 1, decarbonisation route with FuelEU limits on step 3, collapsible intelligence panel (input / calculated / recommendation), wrapping blocks, IBM Plex Sans; horizontal stepper kept |

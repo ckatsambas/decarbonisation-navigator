@@ -12,7 +12,6 @@ from PySide6.QtGui import QColor
 from PySide6.QtWidgets import (
     QAbstractItemView,
     QComboBox,
-    QGridLayout,
     QHBoxLayout,
     QHeaderView,
     QProgressBar,
@@ -34,7 +33,7 @@ from ..fan import FanChart
 from ..maps import FAMILY_COLORS, PriorityMap, RankBubbles, option_colors
 from ..radar import ProfileRadar, WeightRadar
 from ..surface3d import Surface3D
-from ..widgets import Panel, ReadMore, TrLabel, amp, label
+from ..widgets import Flow, Panel, ReadMore, TrLabel, amp, label
 from .base import Page
 from .position import Choice
 
@@ -131,27 +130,20 @@ class StepDecision(Page):
         self.lay.addWidget(mp)
 
         up = Panel("dec.smaa")
-        grid = QGridLayout()
-        grid.setHorizontalSpacing(28)
-        for i, k in enumerate(("dec.odds", "dec.sure", "dec.draws")):
-            grid.addWidget(TrLabel(k, "SectionTitle"), 0, i)
+        grid = Flow()                                    # wraps when the workspace is narrow (0019)
         self.odds = Choice([(k, f"dec.odds.{k}") for k in ODDS])
         self.sure = Choice([(k, f"dec.sure.{k}") for k in SURE])
         self.draws = Choice([(k, f"dec.draws.{k}") for k in DRAWS])
         self.odds.set_value("equal")
         self.sure.set_value("mid")
         self.draws.set_value("10000")
-        for i, w in enumerate((self.odds, self.sure, self.draws)):
-            grid.addWidget(w, 1, i, Qt.AlignmentFlag.AlignLeft)
         self.sure_wap = TrLabel("dec.sure.wap", "Muted", wrap=True)    # WAP: the spread is the company's own
         self.sure_wap.setMaximumWidth(320)
-        grid.addWidget(self.sure_wap, 1, 1, Qt.AlignmentFlag.AlignLeft)
-        grid.addWidget(ReadMore("dec.odds.more"), 2, 0)
         self.sure_more = ReadMore("dec.sure.more")
-        grid.addWidget(self.sure_more, 2, 1)
-        grid.addWidget(ReadMore("dec.draws.more"), 2, 2)
-        grid.setColumnStretch(3, 1)
-        up.body.addLayout(grid)
+        grid.column(TrLabel("dec.odds", "SectionTitle"), self.odds, ReadMore("dec.odds.more"))
+        grid.column(TrLabel("dec.sure", "SectionTitle"), self.sure, self.sure_wap, self.sure_more)
+        grid.column(TrLabel("dec.draws", "SectionTitle"), self.draws, ReadMore("dec.draws.more"))
+        up.body.addWidget(grid)
         h = QHBoxLayout()
         self.run_btn = QPushButton()
         self.run_btn.setObjectName("Primary")

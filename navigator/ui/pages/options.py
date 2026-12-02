@@ -30,7 +30,7 @@ from ...i18n import eur_short, num, pct, pick, tr
 from .. import theme
 from ..charts import CashFlowChart
 from ..plans import PlansPanel
-from ..widgets import Panel, ReadMore, TrLabel, label
+from ..widgets import Flow, Panel, ReadMore, TrLabel, label
 from .base import Page
 from .position import Choice
 
@@ -66,23 +66,15 @@ class StepOptions(Page):
         self.shortlist: set[str] = set()
         self._filling = False
 
-        sc = QGridLayout()
-        sc.setHorizontalSpacing(28)
-        sc.setVerticalSpacing(6)
-        for i, k in enumerate(("opt.start", "opt.life", "opt.prices", "opt.rate")):
-            sc.addWidget(TrLabel(k, "SectionTitle"), 0, i)
+        sc = Flow()                                      # wraps when the workspace is narrow (0019)
         self.start = Choice([(y, f"year.{y}") for y in START_YEARS])
         self.life = Choice([(y, f"opt.life.{y}") for y in LIVES])
         self.prices = Choice([(p, f"pos.price.{p}") for p in EC.PRICE_PATHS])
         self.rate = Choice([(r, f"rate.{r}") for r in RATES])
-        for i, w in enumerate((self.start, self.life, self.prices, self.rate)):
-            sc.addWidget(w, 1, i, Qt.AlignmentFlag.AlignLeft)
-        sc.addWidget(ReadMore("opt.start.more"), 2, 0)
-        sc.addWidget(ReadMore("opt.life.more"), 2, 1)
-        sc.addWidget(ReadMore("opt.prices.more"), 2, 2)
-        sc.addWidget(ReadMore("opt.rate.more"), 2, 3)
-        sc.setColumnStretch(4, 1)
-        self.lay.addLayout(sc)
+        for k, w in zip(("start", "life", "prices", "rate"), (self.start, self.life, self.prices, self.rate),
+                        strict=True):
+            sc.column(TrLabel(f"opt.{k}", "SectionTitle"), w, ReadMore(f"opt.{k}.more"))
+        self.lay.addWidget(sc)
         self.start.set_value("2027")
         self.life.set_value("20")
         self.prices.set_value("central")
@@ -90,9 +82,15 @@ class StepOptions(Page):
 
         self.sentence = label("", "Sentence", wrap=True)
         self.lay.addWidget(self.sentence)
+        from ..route import DecarbRoute
+        rp = Panel("route.title")                          # the step's visual anchor (decision 0019)
+        self.route = DecarbRoute()
+        rp.body.addWidget(self.route)
+        rp.body.addWidget(ReadMore("route.more"))
+        self.lay.addWidget(rp)
+        self.changed.connect(self._show_route)
 
-        row = QHBoxLayout()
-        row.setSpacing(16)
+        row = Flow(hspacing=16, vspacing=16, fill=True, weights=[3, 2])
         tp = Panel("opt.table")
         self.table = QTableWidget(0, len(COLS))
         self.table.setObjectName("Ledger")
@@ -114,7 +112,7 @@ class StepOptions(Page):
         self.clash_label = label("", "Warn", wrap=True)
         tp.body.addWidget(self.shortlist_label)
         tp.body.addWidget(self.clash_label)
-        row.addWidget(tp, 3)
+        row.add(tp)
 
         self.detail = Panel()
         dv = self.detail.body
@@ -154,8 +152,8 @@ class StepOptions(Page):
         hv = QVBoxLayout(holder)
         hv.setContentsMargins(0, 0, 0, 0)
         hv.addWidget(self.detail)
-        row.addWidget(holder, 2)
-        self.lay.addLayout(row)
+        row.add(holder)
+        self.lay.addWidget(row)
         self.plans = PlansPanel(self)
         self.plans.changed.connect(lambda: (self._summary(), self.changed.emit()))
         self.lay.addWidget(self.plans)
@@ -326,6 +324,11 @@ class StepOptions(Page):
         if self.rows:
             self.table.setCurrentCell(row, 1)
             self._show(row)
+
+    def _show_route(self) -> None:
+        from ..route import legs
+        red = self.rules.fueleu.reductions
+        self.route.set_data(legs(self.rows, self.shortlist), {y: red[y] for y in (2030, 2040, 2050) if y in red})
 
     def _box_ticked(self, key: str, on: bool) -> None:
         """From the checkbox: the tick shows at once, the later steps follow a moment after."""

@@ -1,4 +1,6 @@
-"""A project: the six steps on a route line, with Back/Continue and automatic saving."""
+"""A project: the six steps on a horizontal route line above the workspace, Back/Continue below it, and
+on the right a collapsible panel with what the step means for the vessel (decision 0019). Saving is
+automatic."""
 from __future__ import annotations
 
 from PySide6.QtCore import QTimer, Signal
@@ -15,6 +17,7 @@ from .pages.ship import StepShip
 from .state import AppState
 from .stepper import RouteStepper
 from .widgets import amp, label, size_label
+from .workbench import IntelPanel
 
 STEP_KEYS = ["step.1", "step.2", "step.3", "step.4", "step.5", "step.6"]
 
@@ -29,10 +32,13 @@ class ProjectView(QWidget):
         self.state, self.store = state, store
         self.project: Project | None = None
         self._loading = False
-        v = QVBoxLayout(self)
+        zones = QHBoxLayout(self)
+        zones.setContentsMargins(0, 0, 0, 0)
+        zones.setSpacing(0)
+        centre = QWidget()
+        v = QVBoxLayout(centre)
         v.setContentsMargins(0, 0, 0, 0)
         v.setSpacing(0)
-
         bar = QFrame()
         bar.setObjectName("StepBar")
         bl = QVBoxLayout(bar)
@@ -40,6 +46,9 @@ class ProjectView(QWidget):
         self.stepper = RouteStepper(STEP_KEYS)
         bl.addWidget(self.stepper)
         v.addWidget(bar)
+        zones.addWidget(centre, 1)
+        self.intel = IntelPanel()
+        self.intel.toggled.connect(lambda on: on and self._intel_timer.start())
 
         body = QWidget()
         body.setObjectName("ProjectBody")
@@ -76,6 +85,9 @@ class ProjectView(QWidget):
         self.next_btn.clicked.connect(self._continue)
         nl.addWidget(self.next_btn)
         v.addWidget(nav)
+        zones.addWidget(self.intel)
+        self._intel_timer = QTimer(self, singleShot=True, interval=60)
+        self._intel_timer.timeout.connect(self.refresh_intel)
 
         self.current = 0
         self._save_timer = QTimer(self, singleShot=True, interval=600)
@@ -89,6 +101,9 @@ class ProjectView(QWidget):
         self.options_step.changed.connect(self._refresh_nav)      # a requirement may now be met, or not
         self.priorities_step.changed.connect(self._refresh_nav)
         self.decision_step.changed.connect(self._dirty)
+        for sig in (self.position_step.computed, self.options_step.changed, self.priorities_step.changed,
+                    self.decision_step.changed):
+            sig.connect(self._intel_timer.start)
         state.ship_changed.connect(lambda _: self._refresh_nav())
         state.view_changed.connect(lambda _: self._dirty())
 
@@ -139,7 +154,8 @@ class ProjectView(QWidget):
             from ..engine import reference as R
             c = R.by_key(inputs.standard[0])
             p.ship = {"imo": "", "year": 2018, "name": self.ship_step.std_pane.name, "type": f"{c.label} {size_label(c)}"}
-        p.summary = {**self.position_step.summary(), **self.decision_step.summary()}
+        kept = {k: v for k, v in (p.summary or {}).items() if k == "reported"}
+        p.summary = {**kept, **self.position_step.summary(), **self.decision_step.summary()}
         p.step, p.reached = self.current, max(p.reached, self.current)
         self.store.save(p)
         self.saved.emit(p.id)
@@ -214,11 +230,27 @@ class ProjectView(QWidget):
         self.hint.setText(tr(need) if need else tr("nav.step_of", i=i + 1, n=n))
         reached = self.project.reached if self.project else 0
         self.stepper.set_state(i, max(min(reached, self.limit()), i))
+        self._intel_timer.start()
+
+    def resizeEvent(self, e) -> None:  # noqa: N802 - Qt API
+        super().resizeEvent(e)
+        self.intel.fit(self.width())
+
+    def refresh_intel(self) -> None:
+        """The vessel profile and the intelligence panel follow the step and every change upstream."""
+        from . import intel
+        name, _meta = intel.vessel_identity(self)
+        model = getattr(self.options_step, "model", None) if self.state.has_ship else None
+        self.ship_step.profile.set_model(model, name)
+        self.ship_step.profile_panel.setVisible(model is not None)
+        if self.intel.open:
+            self.intel.show_insights(*intel.build(self))
 
     def retranslate(self) -> None:
         for s in self.steps:
             s.retranslate()
         self.stepper.update()
+        self.intel.set_open(self.intel.open)
         self._refresh_nav()
 
     def on_theme(self) -> None:

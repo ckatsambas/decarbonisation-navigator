@@ -16,11 +16,11 @@ class Page(QScrollArea):
         super().__init__()
         self.state = state
         self.setWidgetResizable(True)
-        self.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
+        self.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAsNeeded)   # never clip a narrow workspace
         inner = QWidget()
         inner.setObjectName("Content")
         self.lay = QVBoxLayout(inner)
-        self.lay.setContentsMargins(56, 30, 56, 40)
+        self.lay.setContentsMargins(40, 28, 40, 40)
         self.lay.setSpacing(16)
         self.title_label = TrLabel(self.title_key, self.title_style[0], wrap=True)
         self.lay.addWidget(self.title_label)

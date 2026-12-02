@@ -314,6 +314,9 @@ class StepReport(Page):
             return None
         finally:
             QApplication.restoreOverrideCursor()
+        if self.pv.project is not None:                    # the lobby counts finished reports
+            self.pv.project.summary = {**(self.pv.project.summary or {}), "reported": dt.datetime.now().isoformat()}
+            self.pv.save_now()
         url = QUrl.fromLocalFile(str(out.parent)).toString()
         self.status.setText(tr("rep.saved", name=out.name) + f' · <a href="{url}">{tr("rep.open_folder")}</a>')
         return out

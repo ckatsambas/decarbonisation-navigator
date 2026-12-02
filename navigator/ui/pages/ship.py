@@ -30,7 +30,7 @@ from ...i18n import num, pick, tr
 from .. import theme
 from ..charts import StackedBarChart
 from ..state import AppState
-from ..widgets import Fold, Kpi, Panel, ReadMore, TrLabel, amp, label, size_label
+from ..widgets import Flow, Fold, Kpi, Panel, ReadMore, TrLabel, amp, label, size_label
 from .base import Page
 
 LIMIT = 500
@@ -316,20 +316,18 @@ class StandardPane(QWidget):
         v.setContentsMargins(0, 0, 0, 0)
         v.setSpacing(14)
         v.addWidget(TrLabel("std.presets", "SectionTitle"))
-        grid = QGridLayout()
-        grid.setHorizontalSpacing(10)
-        grid.setVerticalSpacing(10)
+        grid = Flow(hspacing=10, vspacing=10)            # wraps when the workspace is narrow (0019)
         self.group = QButtonGroup(self)
         self.preset_buttons: dict[str, QPushButton] = {}
-        for i, pr in enumerate(L.PRESETS):
+        for pr in L.PRESETS:
             b = QPushButton()
             b.setObjectName("Preset")
             b.setCheckable(True)
             b.clicked.connect(lambda _=False, k=pr.key: self.pick_preset(k))
             self.group.addButton(b)
-            grid.addWidget(b, i // 4, i % 4)
+            grid.add(b)
             self.preset_buttons[pr.key] = b
-        v.addLayout(grid)
+        v.addWidget(grid)
         row = QHBoxLayout()
         row.addWidget(TrLabel("std.any", "Muted"))
         self.type_box = QComboBox()
@@ -354,13 +352,11 @@ class StandardPane(QWidget):
         self.use_btn.clicked.connect(self._use)
         top.addWidget(self.use_btn, 0, Qt.AlignmentFlag.AlignTop)
         self.card.body.addLayout(top)
-        kg = QGridLayout()
-        kg.setHorizontalSpacing(24)
+        kg = Flow(hspacing=24, fill=True)
         self.k = {key: Kpi(f"std.kpi.{key}") for key in ("dwt", "power", "speed", "days", "fuel")}
-        for i, w in enumerate(self.k.values()):
-            kg.addWidget(w, 0, i)
-            kg.setColumnStretch(i, 1)
-        self.card.body.addLayout(kg)
+        for w in self.k.values():
+            kg.add(w)
+        self.card.body.addWidget(kg)
         self.card.body.addWidget(TrLabel("std.note", "Faint", wrap=True))
         v.addWidget(self.card)
         v.addStretch(1)
@@ -474,6 +470,12 @@ class StepShip(Page):
         self.mode = Choice([("mrv", "std.mode.mrv"), ("standard", "std.mode.standard")])
         self.mode.set_value("mrv")
         self.lay.addWidget(self.mode, 0, Qt.AlignmentFlag.AlignLeft)
+        from ..vessel import VesselProfile
+        self.profile_panel = Panel("vp.title")             # the step's visual anchor (decision 0019)
+        self.profile = VesselProfile()
+        self.profile_panel.body.addWidget(self.profile)
+        self.profile_panel.hide()
+        self.lay.addWidget(self.profile_panel)
         self.mrv_pane = QWidget()
         mv = QVBoxLayout(self.mrv_pane)
         mv.setContentsMargins(0, 0, 0, 0)

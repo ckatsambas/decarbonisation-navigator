@@ -4,7 +4,7 @@ from __future__ import annotations
 import math
 
 from PySide6.QtCore import Qt, Signal
-from PySide6.QtWidgets import QButtonGroup, QGridLayout, QHBoxLayout, QPushButton, QVBoxLayout, QWidget
+from PySide6.QtWidgets import QButtonGroup, QHBoxLayout, QPushButton, QVBoxLayout, QWidget
 
 from ...engine.compliance import BASELINES, YEARS, Rules, evaluate
 from ...engine.regulation.imo_nzf import SCENARIOS
@@ -12,7 +12,7 @@ from ...i18n import eur_short, num, pct, tr
 from .. import anim, theme
 from ..charts import StackedBarChart, Switchable
 from ..donut import Donut3D
-from ..widgets import Fold, Panel, ReadMore, TrLabel, amp, label
+from ..widgets import Flow, Fold, Panel, ReadMore, TrLabel, amp, label
 from .base import Page
 from .regulation import Inputs, Results, spin
 
@@ -79,28 +79,18 @@ class StepPosition(Page):
         self.results = []
 
         # --- scenario choices (the only decisions asked here)
-        sc = QGridLayout()
-        sc.setHorizontalSpacing(28)
-        sc.setVerticalSpacing(6)
-        sc.addWidget(TrLabel("pos.price", "SectionTitle"), 0, 0)
-        sc.addWidget(TrLabel("pos.nzf", "SectionTitle"), 0, 1)
-        sc.addWidget(TrLabel("pos.baseline", "SectionTitle"), 0, 2)
+        sc = Flow()                                      # wraps when the workspace is narrow (0019)
         self.price = Choice([("low", "pos.price.low"), ("central", "pos.price.central"), ("high", "pos.price.high")])
         self.nzf = Choice([(s, f"nzf.short.{s}") for s in SCENARIOS])
         self.base = Choice([(b, f"base.short.{b}") for b in BASELINES])
-        sc.addWidget(self.price, 1, 0, Qt.AlignmentFlag.AlignLeft)
-        sc.addWidget(self.nzf, 1, 1, Qt.AlignmentFlag.AlignLeft)
-        sc.addWidget(self.base, 1, 2, Qt.AlignmentFlag.AlignLeft)
-        sc.addWidget(ReadMore("pos.price.more"), 2, 0)
-        sc.addWidget(ReadMore("in.nzf.more"), 2, 1)
         self.base_more = ReadMore("pos.baseline.more", pool="", premium="")
-        sc.addWidget(self.base_more, 2, 2)
-        sc.setColumnStretch(3, 1)
-        self.lay.addLayout(sc)
+        sc.column(TrLabel("pos.price", "SectionTitle"), self.price, ReadMore("pos.price.more"))
+        sc.column(TrLabel("pos.nzf", "SectionTitle"), self.nzf, ReadMore("in.nzf.more"))
+        sc.column(TrLabel("pos.baseline", "SectionTitle"), self.base, self.base_more)
+        self.lay.addWidget(sc)
 
         # --- four numbers
-        nums = QHBoxLayout()
-        nums.setSpacing(14)
+        nums = Flow(hspacing=14, fill=True)
         self.n_total = BigNumber("kpi.total", a=YEARS[0], b=YEARS[-1])
         self.n_2030 = BigNumber("kpi.year", year=2030)
         self.n_2035 = BigNumber("kpi.year", year=2035)
@@ -117,8 +107,8 @@ class StepPosition(Page):
         self.size_more = ReadMore("pos.size.more", low="", likely="", high="", unit="", method="")
         self.n_cii.body.addWidget(self.size_more)
         for n in (self.n_total, self.n_2030, self.n_2035, self.n_cii):
-            nums.addWidget(n, 1)
-        self.lay.addLayout(nums)
+            nums.add(n)
+        self.lay.addWidget(nums)
         self.estimate = TrLabel("ww.method.estimated", "Estimate")
         self.lay.addWidget(self.estimate)
 

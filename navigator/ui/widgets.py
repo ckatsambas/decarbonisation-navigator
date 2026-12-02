@@ -2,8 +2,8 @@
 so it can redraw itself when the language changes."""
 from __future__ import annotations
 
-from PySide6.QtCore import Qt
-from PySide6.QtWidgets import QFrame, QLabel, QVBoxLayout, QWidget
+from PySide6.QtCore import QSize, Qt
+from PySide6.QtWidgets import QFrame, QGridLayout, QLabel, QVBoxLayout, QWidget
 
 from ..i18n import num, tr
 
@@ -220,3 +220,77 @@ def size_label(c) -> str:
     if hi in ("+", ""):
         return f"{num(float(lo))}+ {unit}"
     return f"{num(float(lo))}–{num(float(hi))} {unit}"
+
+
+class Flow(QWidget):
+    """Blocks side by side that wrap onto more rows when the workspace is narrow (decision 0019).
+
+    `fill` shares the row's width between the blocks (by `weights`); otherwise they pack to the left.
+    """
+
+    def __init__(self, hspacing: int = 28, vspacing: int = 14, fill: bool = False, weights: list[int] | None = None):
+        super().__init__()
+        self.blocks: list[QWidget] = []
+        self.fill, self.weights = fill, weights
+        self.grid = QGridLayout(self)
+        self.grid.setContentsMargins(0, 0, 0, 0)
+        self.grid.setHorizontalSpacing(hspacing)
+        self.grid.setVerticalSpacing(vspacing)
+        self._cols = 0
+
+    def add(self, w: QWidget) -> QWidget:
+        self.blocks.append(w)
+        self._place(self._fit())
+        return w
+
+    def column(self, *widgets: QWidget) -> QWidget:
+        """A block of widgets stacked top to bottom (title, control, read-more)."""
+        box = QWidget()
+        v = QVBoxLayout(box)
+        v.setContentsMargins(0, 0, 0, 0)
+        v.setSpacing(6)
+        for w in widgets:
+            if w is not None:
+                v.addWidget(w, 0, Qt.AlignmentFlag.AlignLeft)
+        v.addStretch(1)
+        return self.add(box)
+
+    def _fit(self) -> int:
+        n = len(self.blocks)
+        if n == 0:
+            return 1
+        avail = self.width() if self.isVisible() and self.width() > 0 else 10 ** 6
+        hs = self.grid.horizontalSpacing()
+        for cols in range(n, 0, -1):
+            widths = [max(b.sizeHint().width() for b in self.blocks[c::cols]) for c in range(cols)]
+            if sum(widths) + hs * (cols - 1) <= avail:
+                return cols
+        return 1
+
+    def _place(self, cols: int) -> None:
+        if cols == self._cols and all(self.grid.indexOf(b) >= 0 for b in self.blocks):
+            return
+        for b in self.blocks:
+            self.grid.removeWidget(b)
+        for c in range(self.grid.columnCount()):
+            self.grid.setColumnStretch(c, 0)
+        for i, b in enumerate(self.blocks):
+            self.grid.addWidget(b, i // cols, i % cols, Qt.AlignmentFlag.AlignTop)
+        if self.fill:
+            for c in range(cols):
+                self.grid.setColumnStretch(c, (self.weights[c] if self.weights and c < len(self.weights) else 1))
+        else:
+            self.grid.setColumnStretch(cols, 1)
+        self._cols = cols
+
+    def resizeEvent(self, e) -> None:  # noqa: N802 - Qt API
+        super().resizeEvent(e)
+        self._place(self._fit())
+
+    def showEvent(self, e) -> None:  # noqa: N802 - Qt API
+        super().showEvent(e)
+        self._place(self._fit())
+
+    def minimumSizeHint(self) -> QSize:  # noqa: N802 - Qt API
+        w = max((b.minimumSizeHint().width() for b in self.blocks), default=0)
+        return QSize(w, super().minimumSizeHint().height())

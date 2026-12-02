@@ -29,7 +29,7 @@ decarbonisation-navigator = "navigator.__main__:main"
 include = ["navigator*"]
 
 [tool.setuptools.package-data]
-navigator = ["config/**/*.json", "i18n/*.json", "i18n/*.md", "resources/*"]
+navigator = ["config/**/*.json", "i18n/*.json", "i18n/*.md", "resources/*", "ui/fonts/*"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
