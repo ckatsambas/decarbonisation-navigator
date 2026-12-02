@@ -140,6 +140,14 @@ class Recorder:
         """Slowly down the whole step, a still at every stop, then back to the top."""
         bar = page.verticalScrollBar()
         self.wait(0.3)
+        a, start = bar.value(), time.time()
+        while bar.value() > 0:                            # from the top, whatever was on screen
+            t = min(1.0, (time.time() - start) / 1.0)
+            bar.setValue(int(a * (1 - (0.5 - 0.5 * math.cos(math.pi * t)))))
+            self.frame()
+            if t >= 1:
+                break
+        self.wait(0.4)
         n = 0
         STILLS.mkdir(exist_ok=True)
         self.win.grab().save(str(STILLS / f"{tag}-{n:02d}.png"))
