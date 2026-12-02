@@ -14,7 +14,7 @@ from PySide6.QtWidgets import QSizePolicy
 from ..i18n import pct, tr
 from . import theme
 from .charts import AnimatedChart, Morph, fill_under, glow, with_alpha
-from .maps import RED
+from .maps import red
 
 LEGS = (("operational", ("operation",)), ("technical", ("hull", "machinery", "wind", "propulsion", "capture")),
         ("fuels", ("fuel",)))
@@ -60,13 +60,13 @@ class DecarbRoute(AnimatedChart):
         def y_of(share: float) -> float:
             return top + (1.0 - share) * (bottom - top)
 
-        for year, red in sorted(self.limits.items()):            # the limits
-            y = y_of(1.0 - red)
-            g.setPen(QPen(QColor(RED), 1.4, Qt.PenStyle.DashLine))
+        for year, cut in sorted(self.limits.items()):            # the limits
+            y = y_of(1.0 - cut)
+            g.setPen(QPen(QColor(red()), 1.4, Qt.PenStyle.DashLine))
             g.drawLine(QPointF(left, y), QPointF(right + 8, y))
             g.setFont(theme.ui_font(8.5, QFont.Weight.DemiBold))
             g.drawText(QRectF(right + 14, y - 10, 140, 20), Qt.AlignmentFlag.AlignVCenter,
-                       tr("route.limit", year=year, r=pct(red, 0 if red * 100 % 1 == 0 else 1)))
+                       tr("route.limit", year=year, r=pct(cut, 0 if cut * 100 % 1 == 0 else 1)))
         n = len(vals)
         xs = [left + (right - left) * i / (n - 1) for i in range(n)]
         pts = [QPointF(x, y_of(float(v))) for x, v in zip(xs, vals, strict=True)]

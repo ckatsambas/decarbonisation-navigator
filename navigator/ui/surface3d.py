@@ -21,7 +21,7 @@ from PySide6.QtGui import QColor, QFont, QFontMetricsF, QPainter, QPen, QPolygon
 from ..i18n import pct
 from . import anim, theme
 from .charts import AnimatedChart, Morph, with_alpha
-from .maps import RED, mix
+from .maps import mix, red
 
 N = 32
 HEIGHT = 0.40
@@ -128,15 +128,15 @@ class Surface3D(AnimatedChart):
         def rgb(c):
             q = QColor(c)
             return np.array([q.red(), q.green(), q.blue()], float)
-        red, cool, panel = rgb(RED), rgb(COOL), rgb(p.panel)
+        hot, cool, panel = rgb(red()), rgb(COOL), rgb(p.panel)
         k = np.abs(np.clip(h, -1, 1))[:, None] ** 0.7
-        warm = (panel + (red - panel) * 0.30) + (red - (panel + (red - panel) * 0.30)) * k
+        warm = (panel + (hot - panel) * 0.30) + (hot - (panel + (hot - panel) * 0.30)) * k
         cold = (panel + (cool - panel) * 0.30) + (cool - (panel + (cool - panel) * 0.30)) * k
         return np.where((h >= 0)[:, None], warm, cold)
 
     def _colour(self, h: float, light: float, p) -> QColor:
         if h >= 0:
-            c = mix(mix(RED, p.panel, 0.70), RED, min(h, 1.0) ** 0.7)
+            c = mix(mix(red(), p.panel, 0.70), red(), min(h, 1.0) ** 0.7)
         else:
             c = mix(mix(COOL, p.panel, 0.70), COOL, min(-h, 1.0) ** 0.7)
         return QColor(int(c.red() * light), int(c.green() * light), int(c.blue() * light))
@@ -182,7 +182,7 @@ class Surface3D(AnimatedChart):
             if group is not None and len(group) and sunk[group[0]]:
                 g.setRenderHint(QPainter.RenderHint.Antialiasing, True)
                 g.setPen(QPen(with_alpha(COOL, 0.7), 1.2))
-                g.setBrush(with_alpha("#9CC3DA" if p.name == "light" else "#2E5C7A", 0.42))
+                g.setBrush(with_alpha("#B9C9A3" if p.name == "light" else "#1F6B55", 0.42))
                 g.drawPolygon(sea)
                 g.setRenderHint(QPainter.RenderHint.Antialiasing, False)
         g.setRenderHint(QPainter.RenderHint.Antialiasing, True)
@@ -233,16 +233,16 @@ class Surface3D(AnimatedChart):
         d = self._dot.at(self._t)
         bx, by, _ = self._project(np.array(d[0]), np.array(d[1]), np.array(d[2]), cx, cy, scale)
         fx, fy, _ = self._project(np.array(d[0]), np.array(d[1]), np.array(0.0), cx, cy, scale)
-        g.setPen(QPen(QColor(RED), 1.8, Qt.PenStyle.DashLine))
+        g.setPen(QPen(QColor(red()), 1.8, Qt.PenStyle.DashLine))
         g.drawLine(QPointF(float(fx), float(fy)), QPointF(float(bx), float(by)))
         g.setPen(Qt.PenStyle.NoPen)
-        g.setBrush(with_alpha(RED, 0.35))
+        g.setBrush(with_alpha(red(), 0.35))
         g.drawEllipse(QPointF(float(fx), float(fy)), 5, 2.5)
         g.setPen(QPen(QColor("#FFFFFF"), 2.5))
-        g.setBrush(QColor(RED))
+        g.setBrush(QColor(red()))
         g.drawEllipse(QPointF(float(bx), float(by)), 8, 8)
         g.setFont(theme.ui_font(9, QFont.Weight.DemiBold))
-        g.setPen(QColor(RED))
+        g.setPen(QColor(red()))
         g.drawText(QPointF(float(bx) + 13, float(by) - 9), f"{self.texts[0]} · {pct(float(d[2]) * self.zmax)}")
         # key: height scale
         x0, y0 = 12.0, 10.0

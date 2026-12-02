@@ -50,7 +50,7 @@ from .. import i18n
 from ..data import accounts as A
 from ..i18n import tr
 from . import anim, theme
-from .maps import RED
+from .maps import red
 from .widgets import amp
 
 SCALES = ("90", "100", "110", "125", "150")
@@ -216,7 +216,7 @@ class Ocean(QWidget):
         g.translate(s)
         g.rotate(math.degrees(ang))
         g.setPen(QPen(QColor(p.panel), 1.5))
-        g.setBrush(QColor(RED))
+        g.setBrush(QColor(red()))
         g.drawPolygon(QPolygonF([QPointF(14, 0), QPointF(4, -6), QPointF(-11, -6), QPointF(-11, 6), QPointF(4, 6)]))
         g.restore()
         g.end()

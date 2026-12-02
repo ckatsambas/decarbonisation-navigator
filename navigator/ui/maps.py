@@ -31,22 +31,28 @@ FAMILY_COLORS = {"money": "#C79A45", "climate": "#5A9C7C", "technology": "#8379B
 
 
 def ramp(n: int) -> list[str]:
-    """n shades of one hue (harbour blue) for one picture: darkest first on the light theme, brightest
-    first on the dark one. Steps run in lightness at a steady saturation, so neighbours stay distinct
-    and blue (no greyish middle), and both ends stay clear of the background."""
-    dark = theme.current().name == "dark"
-    l0, l1 = (0.90, 0.40) if dark else (0.17, 0.80)
+    """n shades of the palette's one hue for one picture (moss on Olive, mint on Terrain), from the
+    end that stands out most against the cards to the softest. Steps run in lightness at a steady
+    saturation, so neighbours stay distinct (decisions 0018, 0022)."""
+    p = theme.current()
+    h, sat = p.ramp_hue, p.ramp_sat
+    l0, l1 = p.ramp_l
     if n <= 1:
-        return [QColor.fromHslF(0.575, 0.62, l0).name()]
-    return [QColor.fromHslF(0.575 - 0.02 * (i / (n - 1)), 0.62 - 0.12 * (i / (n - 1)),
+        return [QColor.fromHslF(h, sat, l0).name()]
+    return [QColor.fromHslF(h - 0.02 * (i / (n - 1)), sat - 0.1 * (i / (n - 1)) * sat,
                             l0 + (l1 - l0) * i / (n - 1)).name() for i in range(n)]
+
+
+def red() -> str:
+    """Limits and the option that comes first: buoy red on Olive, orange on Terrain."""
+    return theme.current().alert
 
 
 def option_colors(keys: list[str], best: str | None, reference: str) -> list[str]:
     out, k = [], 0
     for key in keys:
         if key == best:
-            out.append(RED)
+            out.append(red())
         elif key == reference:
             out.append(REFERENCE)
         else:
@@ -80,7 +86,7 @@ class RankBubbles(AnimatedChart):
             self._m.new = None
         self.names, self.expected = list(names), list(expected)
         self.best, self.reference, self.labels = best, reference, labels
-        self.colors = list(colors) if colors else [RED if i == best else OPTION_COLORS[i % 8] for i in range(len(names))]
+        self.colors = list(colors) if colors else [red() if i == best else OPTION_COLORS[i % 8] for i in range(len(names))]
         self._m.set(np.asarray(matrix, float), self._t)
         self.setMinimumHeight(self.TOP + self.ROW * len(self.names) + 16)
         self._start()
@@ -110,12 +116,12 @@ class RankBubbles(AnimatedChart):
             cy = y + self.ROW / 2
             if i == self.best:
                 g.setPen(Qt.PenStyle.NoPen)
-                g.setBrush(with_alpha(RED, 0.07))
+                g.setBrush(with_alpha(red(), 0.07))
                 g.drawRoundedRect(QRectF(4, y + 2, self.width() - 8, self.ROW - 4), 6, 6)
             g.setPen(QPen(theme.c("grid"), 1))
             g.drawLine(QPointF(left, cy), QPointF(left + n_r * cw, cy))
             g.setFont(theme.ui_font(9, QFont.Weight.DemiBold if i == self.best else QFont.Weight.Normal))
-            g.setPen(QColor(RED) if i == self.best else (theme.c("muted") if i == self.reference else theme.c("text")))
+            g.setPen(QColor(red()) if i == self.best else (theme.c("muted") if i == self.reference else theme.c("text")))
             fm2 = QFontMetricsF(g.font())
             g.drawText(QRectF(0, y, left - 12, self.ROW), Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter,
                        fm2.elidedText(name, Qt.TextElideMode.ElideMiddle, left - 14))
@@ -262,17 +268,17 @@ class PriorityMap(AnimatedChart):
         d = self._dot.at(self._t)
         c = self._px(float(d[0]), float(d[1]), r)
         glow = QRadialGradient(c, 24)
-        glow.setColorAt(0, with_alpha(RED, 0.35))
-        glow.setColorAt(1, with_alpha(RED, 0.0))
+        glow.setColorAt(0, with_alpha(red(), 0.35))
+        glow.setColorAt(1, with_alpha(red(), 0.0))
         g.setBrush(QBrush(glow))
         g.drawEllipse(c, 24, 24)
         g.setBrush(QColor("#FFFFFF"))
         g.drawEllipse(c, 10.5, 10.5)
-        g.setBrush(QColor(RED))
+        g.setBrush(QColor(red()))
         g.drawEllipse(c, 7.5, 7.5)
         if self.you:
             g.setFont(theme.ui_font(8.5, QFont.Weight.DemiBold))
-            g.setPen(QColor(RED))
+            g.setPen(QColor(red()))
             g.drawText(QRectF(c.x() + 14, c.y() - 22, 120, 16), Qt.AlignmentFlag.AlignLeft, self.you)
         # axis titles
         g.setFont(theme.ui_font(9))

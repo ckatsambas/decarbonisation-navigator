@@ -16,10 +16,9 @@ from PySide6.QtWidgets import QToolTip
 from ..i18n import eur_short, pct
 from . import theme
 from .charts import AnimatedChart, Morph, money_tick, nice_range, with_alpha
-from .maps import RED
+from .maps import red
 
-GAIN = {"light": "#2F6F96", "dark": "#7FB8D8"}
-LOSS = RED
+GAIN = {"light": "#4F6B43", "dark": "#3DDCAA"}
 
 
 def smooth_path(xs, ys) -> QPainterPath:
@@ -87,7 +86,7 @@ class FanChart(AnimatedChart):
             return
         g = self.painter()
         p = theme.current()
-        gain, loss = QColor(GAIN[p.name]), QColor(LOSS)
+        gain, loss = QColor(GAIN[p.name]), QColor(red())
         plot, dens_r = self._layout()
         lo, hi = self._scale.at(self._t)
         span = (hi - lo) or 1.0

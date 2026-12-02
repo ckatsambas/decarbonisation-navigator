@@ -191,7 +191,7 @@ class NodeFlow(QWidget):
             g.drawPath(path)
             if live and vis >= 1 and lit is not False and link.weight > 0.05:   # particles: the flow's direction
                 g.setPen(Qt.PenStyle.NoPen)
-                g.setBrush(with_alpha("#FFFFFF" if p.name == "dark" else p.accent, 0.85 if lit else 0.6))
+                g.setBrush(with_alpha("#DFFFF3" if p.name == "dark" else p.accent, 0.85 if lit else 0.6))
                 for k in range(3):
                     t = (self._phase * (1.6 + link.weight) + k / 3) % 1.0
                     g.drawEllipse(path.pointAtPercent(t), 2.2 + link.weight * 1.6, 2.2 + link.weight * 1.6)

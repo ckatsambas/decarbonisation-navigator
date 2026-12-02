@@ -30,7 +30,7 @@ from PySide6.QtWidgets import QToolTip
 from ..i18n import pct
 from . import anim, theme
 from .charts import AnimatedChart, Morph, nice_step, with_alpha
-from .maps import RED
+from .maps import red
 
 
 def spoke(i: int, n: int) -> float:
@@ -361,7 +361,7 @@ class WeightRadar(AnimatedChart):
             g.setClipping(False)
         g.setFont(theme.ui_font(8.5))
         y = 8.0
-        for col, txt in ((QColor(RED), self.texts[0]), (ph, self.texts[1]), (QColor(AMBER), self.texts[2])):
+        for col, txt in ((QColor(red()), self.texts[0]), (ph, self.texts[1]), (QColor(AMBER), self.texts[2])):
             if not txt:
                 continue
             g.setPen(Qt.PenStyle.NoPen)
@@ -416,13 +416,13 @@ class WeightRadar(AnimatedChart):
         you = self._you.at(self._t)
         if you is not None:
             path = polygon(cx, cy, rad, np.clip(you, 0, 1.08), n)
-            g.setPen(QPen(QColor(RED), 2.8))
-            g.setBrush(with_alpha(RED, 0.16))
+            g.setPen(QPen(QColor(red()), 2.8))
+            g.setBrush(with_alpha(red(), 0.16))
             g.drawPath(path)
             for i in range(n):
                 pt = polar(cx, cy, rad * min(max(you[i], 0), 1.08), spoke(i, n))
                 g.setPen(QPen(QColor("#FFFFFF"), 1.6))
-                g.setBrush(QColor(RED))
+                g.setBrush(QColor(red()))
                 g.drawEllipse(pt, 4.2, 4.2)
         g.setPen(Qt.PenStyle.NoPen)
         g.setBrush(with_alpha(ph, 0.9))
@@ -441,7 +441,7 @@ class WeightRadar(AnimatedChart):
         i = int(round((math.atan2(dx, -dy) % (2 * math.pi)) / (2 * math.pi / n))) % n
         c = self._cloud.new[:, i] * self.rmax
         w = self.wins[: len(c)]
-        rows = [f"<b>{self.axes[i]}</b>", f"<span style='color:{RED}'>●</span> {pct(self._you.new[i] * self.rmax, 1)}"]
+        rows = [f"<b>{self.axes[i]}</b>", f"<span style='color:{red()}'>●</span> {pct(self._you.new[i] * self.rmax, 1)}"]
         if w.any():
             lo, hi = np.quantile(c[w], [0.05, 0.95])
             rows.append(f"<span style='color:{PHOSPHOR}'>●</span> {pct(lo, 1)} – {pct(hi, 1)}")

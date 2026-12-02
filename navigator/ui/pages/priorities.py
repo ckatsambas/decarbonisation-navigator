@@ -31,7 +31,7 @@ from ...i18n import eur_short, num, pct, tr
 from .. import theme
 from ..charts import HBarChart, Switchable
 from ..judgement import ClickScale, PairMatrix, WeightBar, ratio
-from ..maps import FAMILY_COLORS, RED, ramp
+from ..maps import FAMILY_COLORS, ramp, red
 from ..radar import ProfileRadar
 from ..wap_input import LEVEL_OF, MethodChooser, ShareDonut, Stepper, TopTiles, WapBlock, compare_sentence, rank_colors
 from ..widgets import Panel, ReadMore, TrLabel, label
@@ -596,7 +596,7 @@ class StepPriorities(Page):
     def draw_radar(self) -> None:
         """The company's weights against the data-driven ones (entropy, CRITIC), on one radar."""
         alts = self.options.alternatives()
-        sets = [(tr("pri.radar.you"), self.weights, RED, True)]
+        sets = [(tr("pri.radar.you"), self.weights, red(), True)]
         if len(alts) >= 2:
             x = C.matrix(alts)
             p = theme.current()

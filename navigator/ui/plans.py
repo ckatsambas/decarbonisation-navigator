@@ -22,7 +22,7 @@ from ..engine.plan import Plan
 from ..i18n import eur_short, language, num, pick, tr
 from . import theme
 from .charts import AnimatedChart, Morph, money_tick, nice_range, with_alpha
-from .maps import OPTION_COLORS, RED, mix
+from .maps import OPTION_COLORS, mix, red
 from .widgets import Panel, ReadMore, TrLabel, amp, label
 
 LETTERS = {"el": "ΑΒΓΔΕΖΗΘΙΚ", "en": "ABCDEFGHIJ"}
@@ -110,11 +110,11 @@ class ParetoChart(AnimatedChart):
             c = QPointF(sx(x), sy(y))
             chosen = i == self.sel
             g.setPen(QPen(QColor("#FFFFFF"), 2))
-            g.setBrush(QColor(RED) if chosen else theme.c("accent"))
+            g.setBrush(QColor(red()) if chosen else theme.c("accent"))
             rad = 9 if chosen else 6.5
             g.drawEllipse(c, rad, rad)
             g.setFont(theme.ui_font(8.5, QFont.Weight.DemiBold))
-            g.setPen(QColor(RED) if chosen else theme.c("text"))
+            g.setPen(QColor(red()) if chosen else theme.c("text"))
             g.drawText(QRectF(c.x() - 40, c.y() - 30, 80, 16), Qt.AlignmentFlag.AlignCenter, self.labels[i])
         g.end()
 

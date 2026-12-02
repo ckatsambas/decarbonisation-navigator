@@ -1,11 +1,10 @@
-"""Visual identity: deep sea (decision 0020).
+"""Visual identity (decision 0022).
 
-'Deep sea' (dark, default): graphite navy, flat raised panels, one solid sea-glass teal for the one
-thing that matters on each screen. 'Harbour' (light): cool grey-blue daylight,
-white panels. Colours are flat: no gradients. The beige chart paper of 0017 is retired.
-One palette per mode; every colour in the interface comes from it or from the categorical set in
-`maps`. Semantic colours always mean the same thing (good / warning / cost), and the regimes keep fixed
-shades of one blue across every chart: EU ETS, FuelEU, IMO.
+'Olive' (light): the frame of the app in shades of olive, moss and bark; the work itself on an ecru
+sheet with white-ecru cards and dark olive ink. 'Terrain' (dark, default): near-black with a green
+cast, mint for the data, and orange only as the exception (limits and the option that comes first).
+Colours are flat: no gradients. Every colour in the interface comes from the palette or from the
+categorical set in `maps`. The regimes keep fixed shades of one hue in every chart.
 """
 from __future__ import annotations
 
@@ -38,29 +37,44 @@ class Palette:
     imo: str
     contour: str          # depth-contour lines on backgrounds
     shallow: str          # tint for highlighted areas (like shallow water on a chart)
-    accent2: str = "#3FD0C9"      # second accent (the destination on the route); same as accent for now
-    hero_a: str = "#178C8A"       # the highlight card and primary buttons: white text on this colour
+    accent2: str = "#3FD0C9"      # second accent (the destination on the route)
+    hero_a: str = "#178C8A"       # the highlight card and primary buttons
     hero_b: str = "#178C8A"
+    hero_text: str = "#FFFFFF"    # text on the highlight colour
+    sheet: str = "#101312"        # the surface the step's work sits on
+    chrome_text: str = "#E9EFEB"  # text on the frame (top bar, step bar, lobby)
+    chrome_muted: str = "#94A39B"
+    chrome2: str = "#0B0D0C"      # a second frame shade (bottom bar)
+    chrome_accent: str = "#3DDCAA"  # the route line on the frame
+    alert: str = "#C2493A"        # limits and the option that comes first
+    ramp_hue: float = 0.44        # one-hue pictures: hue, saturation, lightness from → to
+    ramp_sat: float = 0.6
+    ramp_l: tuple[float, float] = (0.86, 0.36)
 
 
-DEEP = Palette(                        # deep sea: graphite navy, sea-glass to ocean blue
-    name="dark", bg="#131821", sidebar="#0F131A", panel="#1C2330", panel_alt="#242C3A",
-    border="#2C3545", text="#E9EEF5", muted="#9AA6B8", faint="#5F6B7E",
-    accent="#3FD0C9", accent_text="#0C1118", good="#56D69A", warn="#F4BB5E", bad="#FF6B6B",
-    grid="#232B38", ets="#CBDBFF", fueleu="#7C9EF2", imo="#4560B8",
-    contour="#1A212C", shallow="#183040", accent2="#3FD0C9", hero_a="#178C8A", hero_b="#178C8A")
+TERRAIN = Palette(                     # terrain at night: green-black, mint data, orange as the exception
+    name="dark", bg="#0B0D0C", sidebar="#080A09", panel="#161B19", panel_alt="#1D2320",
+    border="#28302C", text="#E9EFEB", muted="#97A69E", faint="#5C6862",
+    accent="#3DDCAA", accent_text="#04140D", good="#7FE0A6", warn="#F2913D", bad="#F0605A",
+    grid="#1F2623", ets="#C3F5E2", fueleu="#4FD6A6", imo="#1E8C6B",
+    contour="#141A17", shallow="#11302A", accent2="#3DDCAA", hero_a="#2BC495", hero_b="#2BC495",
+    hero_text="#04140D", sheet="#101412", chrome_text="#E9EFEB", chrome_muted="#8E9C95", chrome2="#090B0A",
+    alert="#F2913D", ramp_hue=0.44, ramp_sat=0.62, ramp_l=(0.86, 0.34))
 
-HARBOUR = Palette(                     # harbour daylight: cool grey-blue, white panels
-    name="light", bg="#ECEFF5", sidebar="#E4E8F0", panel="#FFFFFF", panel_alt="#F3F5FA",
-    border="#DEE3EC", text="#172131", muted="#5B687B", faint="#98A3B3",
-    accent="#0E8F96", accent_text="#FFFFFF", good="#1E9E63", warn="#C98512", bad="#E5484D",
-    grid="#E8ECF2", ets="#1F3F8A", fueleu="#4F74D6", imo="#9DB5EE",
-    contour="#E0E5EE", shallow="#E3F3F4", accent2="#0E8F96", hero_a="#0E8F96", hero_b="#0E8F96")
+OLIVE = Palette(                       # olive grove: olive, moss and bark frame; ecru sheet and cards
+    name="light", bg="#5B6853", sidebar="#4C5746", panel="#FBF8F1", panel_alt="#EFE8DA",
+    border="#DCD2BE", text="#2C3127", muted="#626553", faint="#9A9683",
+    accent="#56724A", accent_text="#FFFFFF", good="#4E7F45", warn="#B7791F", bad="#B5523B",
+    grid="#E7E0D0", ets="#3D5533", fueleu="#7E9769", imo="#C2CDA9",
+    contour="#66735D", shallow="#E4E7D3", accent2="#56724A", hero_a="#4F6B43", hero_b="#4F6B43",
+    hero_text="#FFFFFF", sheet="#F1EBDE", chrome_text="#F4EFE3", chrome_muted="#D2CBB6", chrome2="#5E5442", chrome_accent="#D3E4C2",
+    alert="#B5523B", ramp_hue=0.26, ramp_sat=0.32, ramp_l=(0.22, 0.80))
 
-CHART, NIGHT = HARBOUR, DEEP           # old names, kept for callers
+DEEP, HARBOUR = TERRAIN, OLIVE         # names of decision 0020, kept for callers
+CHART, NIGHT = OLIVE, TERRAIN           # old names, kept for callers
 
-PALETTES = {p.name: p for p in (HARBOUR, DEEP)}
-DEFAULT = DEEP
+PALETTES = {p.name: p for p in (OLIVE, TERRAIN)}
+DEFAULT = TERRAIN
 _current: Palette = DEFAULT
 
 
@@ -77,7 +91,7 @@ def c(name: str) -> QColor:
     return QColor(getattr(_current, name))
 
 
-FAMILIES = ["IBM Plex Sans", "Segoe UI", "SF Pro Text", "Helvetica Neue", "Noto Sans", "DejaVu Sans"]
+FAMILIES = ["Manrope", "IBM Plex Sans", "Segoe UI", "SF Pro Text", "Helvetica Neue", "Noto Sans", "DejaVu Sans"]
 FONT_DIR = Path(__file__).with_name("fonts")
 _fonts_loaded = False
 
@@ -143,7 +157,7 @@ def check_icon(p: Palette) -> str:
 def stylesheet(p: Palette) -> str:
     tick = check_icon(p)
     dark = p.name == "dark"
-    intel_bg = p.sidebar if dark else p.panel
+    intel_bg = p.sheet
     hero_g, hero_h = hero(p), hero(p, True)
     hover_g = lift(p.hero_a, 112)
     panel_g = p.panel                   # flat panels; a hairline edge separates them from the background
@@ -152,11 +166,17 @@ def stylesheet(p: Palette) -> str:
     return f"""
 * {{ outline: 0; }}
 QWidget {{ color: {p.text}; }}
-QMainWindow, #Content {{ background: {p.bg}; }}
+QMainWindow {{ background: {p.bg}; }}
 #Lobby, #ProjectBody {{ background: {glow}; }}
+/* the step's work sits on a sheet framed by the app's colours (decision 0022) */
+QScrollArea#Page {{ background: {p.sheet}; border: none; border-top-left-radius: 22px; border-top-right-radius: 22px; }}
+QScrollArea#Page > QWidget, #Content {{ background: transparent; }}
 
 /* ---------- top bar */
-#TopBar {{ background: {p.bg}; border: none; }}
+#TopBar {{ background: {p.sidebar}; border: none; }}
+#TopBar QLabel, #TopBar QLineEdit, #TopBar QPushButton {{ color: {p.chrome_text}; }}
+#TopBar #WordmarkSub, #TopBar #TopLabel, #TopBar #Saved, #TopBar QPushButton#Back {{ color: {p.chrome_muted}; }}
+#TopBar QToolButton#HelpChip {{ color: {p.chrome_muted}; border-color: {rgba(p.chrome_muted, 0.5)}; }}
 #Wordmark {{ font-size: 11pt; font-weight: 700; letter-spacing: 0.3px; }}
 #WordmarkSub {{ color: {p.muted}; font-size: 8pt; }}
 #TopLabel {{ color: {p.faint}; font-size: 8.5pt; }}
@@ -181,26 +201,31 @@ QFrame#Card:hover {{ border: 1px solid {rgba(p.accent, 0.7)}; }}
 #CardValueLabel {{ color: {p.muted}; font-size: 8.5pt; }}
 QFrame#NewCard {{ background: {hero_g}; border: none; border-radius: 18px; }}
 QFrame#NewCard:hover {{ background: {hover_g}; }}
-QFrame#NewCard QLabel {{ color: #FFFFFF; }}
-#NewCardTitle {{ font-size: 14pt; font-weight: 600; color: #FFFFFF; }}
+QFrame#NewCard QLabel {{ color: {p.hero_text}; }}
+#NewCardTitle {{ font-size: 14pt; font-weight: 600; color: {p.hero_text}; }}
 QToolButton#CardMenu {{ border: none; background: transparent; color: {p.faint}; font-size: 14pt; padding: 0 4px; }}
 QToolButton#CardMenu:hover {{ color: {p.accent}; }}
 QToolButton#CardMenu::menu-indicator {{ image: none; }}
 #Footer {{ color: {p.faint}; font-size: 8.5pt; }}
+#Lobby #Hero, #Lobby #SectionTitle {{ color: {p.chrome_text}; }}
+#Lobby #HeroLede, #Lobby #Footer, #Lobby QPushButton#Ghost {{ color: {p.chrome_muted}; }}
+#Lobby QPushButton#Link {{ color: {p.chrome_text}; }}
 QPushButton#Link {{ background: transparent; border: none; color: {p.accent}; padding: 0; font-size: 8.5pt; }}
 QPushButton#Link:hover {{ text-decoration: underline; }}
 
 /* ---------- project: steps */
 #StepBar {{ background: {p.bg}; border: none; }}
-#NavBar {{ background: {p.bg}; border-top: 1px solid {edge}; }}
-QPushButton#MapToggle {{ background: transparent; border: 1px solid {p.border}; border-radius: 15px; padding: 6px 16px;
-  color: {p.muted}; font-weight: 600; }}
-QPushButton#MapToggle:hover {{ color: {p.text}; border-color: {p.accent}; }}
-QPushButton#MapToggle:checked {{ background: {hero_g}; color: #FFFFFF; border: 1px solid {hero_g}; }}
+#NavBar {{ background: {p.chrome2}; border: none; }}
+#NavBar QLabel, #NavBar QPushButton#Ghost {{ color: {p.chrome_muted}; }}
+#NavBar QPushButton#Ghost:hover {{ color: {p.chrome_text}; }}
+QPushButton#MapToggle {{ background: transparent; border: 1px solid {rgba(p.chrome_muted, 0.5)}; border-radius: 15px;
+  padding: 6px 16px; color: {p.chrome_muted}; font-weight: 600; }}
+QPushButton#MapToggle:hover {{ color: {p.chrome_text}; border-color: {p.chrome_text}; }}
+QPushButton#MapToggle:checked {{ background: {hero_g}; color: {p.hero_text}; border: 1px solid {hero_g}; }}
 #StepHint {{ color: {p.faint}; font-size: 9pt; }}
 #Question {{ font-size: 24pt; font-weight: 700; letter-spacing: -0.3px; }}
 #QuestionLede {{ color: {p.muted}; font-size: 10.5pt; }}
-#Sentence {{ font-size: 11.5pt; font-weight: 500; color: #FFFFFF; background: {hero_g}; border: none;
+#Sentence {{ font-size: 11.5pt; font-weight: 500; color: {p.hero_text}; background: {hero_g}; border: none;
   border-radius: 16px; padding: 16px 20px; }}
 #BigNumber {{ font-size: 26pt; font-weight: 700; letter-spacing: -0.4px; }}
 #BigLabel {{ color: {p.muted}; font-size: 9pt; font-weight: 600; }}
@@ -244,11 +269,11 @@ QPushButton#MethodCard:hover, QPushButton#MethodCardMain:hover {{ border: 2px so
 #MethodFull {{ color: {p.muted}; font-size: 10pt; }}
 #MethodLevel {{ color: {p.muted}; font-size: 9pt; font-weight: 600; }}
 #MethodLevelMain {{ color: {p.accent}; font-size: 9pt; font-weight: 600; }}
-#MethodBadge {{ color: #FFFFFF; background: {hero_h}; border-radius: 8px; padding: 3px 10px;
+#MethodBadge {{ color: {p.hero_text}; background: {hero_h}; border-radius: 8px; padding: 3px 10px;
     font-weight: 800; font-size: 10pt; letter-spacing: 1.5px; }}
 QPushButton#StepPill {{ border-radius: 14px; min-height: 16px; padding: 5px 16px; font-weight: 600; font-size: 9pt;
     border: 1px solid {p.border}; background: {p.panel}; color: {p.faint}; }}
-QPushButton#StepPill[state="current"] {{ background: {hero_h}; color: #FFFFFF; border: 1px solid {hero_h};
+QPushButton#StepPill[state="current"] {{ background: {hero_h}; color: {p.hero_text}; border: 1px solid {hero_h};
     border-radius: 14px; }}
 QPushButton#StepPill[state="done"] {{ color: {p.accent}; border: 1px solid {p.accent}; }}
 QPushButton#StepPill:hover {{ border: 1px solid {p.accent}; }}
@@ -267,10 +292,10 @@ QToolButton#IntelToggle:hover {{ color: {p.accent}; }}
 QFrame#InsightInput {{ background: transparent; border: 1px dashed {p.border}; border-radius: 14px; }}
 QFrame#InsightCalc {{ background: {panel_g}; border: 1px solid {edge}; border-radius: 14px; }}
 QFrame#InsightAdvice {{ background: {hero_g}; border: none; border-radius: 14px; }}
-QFrame#InsightAdvice QLabel {{ color: #FFFFFF; }}
+QFrame#InsightAdvice QLabel {{ color: {p.hero_text}; }}
 #TagInput {{ color: {p.muted}; border: 1px solid {p.border}; border-radius: 8px; padding: 1px 8px; font-size: 8pt; }}
 #TagCalc {{ color: {p.text}; background: {p.panel}; border-radius: 8px; padding: 1px 8px; font-size: 8pt; }}
-#TagAdvice {{ color: #FFFFFF; background: {rgba("#FFFFFF", 0.18)}; border-radius: 8px; padding: 1px 8px; font-size: 8pt;
+#TagAdvice {{ color: {p.hero_text}; background: {rgba("#FFFFFF", 0.18)}; border-radius: 8px; padding: 1px 8px; font-size: 8pt;
     font-weight: 600; }}
 #InsightTitle {{ color: {p.muted}; font-size: 9.5pt; }}
 #InsightValue {{ color: {p.text}; font-size: 17pt; font-weight: 600; }}
@@ -309,7 +334,7 @@ QPushButton#Tile:checked {{ border: 3px solid {p.accent}; background: {p.shallow
 QToolButton#Eye {{ background: transparent; border: 1px solid {p.border}; border-radius: 8px; min-width: 34px;
     min-height: 34px; }}
 QToolButton#Eye:checked {{ border-color: {p.accent}; }}
-QToolButton#AccountChip {{ background: {hero_g}; color: #FFFFFF; border: none; border-radius: 15px;
+QToolButton#AccountChip {{ background: {hero_g}; color: {p.hero_text}; border: none; border-radius: 15px;
     min-width: 30px; min-height: 30px; padding: 0 8px; font-weight: 700; font-size: 9pt; }}
 QToolButton#HelpChip {{ background: transparent; color: {p.muted}; border: 1px solid {p.border}; border-radius: 13px;
     min-width: 26px; min-height: 26px; font-weight: 700; }}
@@ -352,9 +377,9 @@ QComboBox QAbstractItemView {{ background: {p.panel}; border: 1px solid {p.borde
 QPushButton {{ background: {p.panel_alt}; border: 1px solid {edge}; border-radius: 10px; padding: 7px 14px; }}
 QPushButton:hover {{ border-color: {p.accent}; color: {p.accent}; }}
 QPushButton:disabled {{ color: {p.faint}; }}
-QPushButton#Primary {{ background: {hero_h}; color: #FFFFFF; border: none; border-radius: 12px; font-weight: 600;
+QPushButton#Primary {{ background: {hero_h}; color: {p.hero_text}; border: none; border-radius: 12px; font-weight: 600;
   padding: 10px 22px; }}
-QPushButton#Primary:hover {{ background: {hover_g}; color: #FFFFFF; }}
+QPushButton#Primary:hover {{ background: {hover_g}; color: {p.hero_text}; }}
 QPushButton#Primary:disabled {{ background: {p.panel_alt}; color: {p.faint}; border: 1px solid {p.border}; }}
 QPushButton#Chosen {{ background: {rgba(p.good, 0.14)}; color: {p.good}; border: 1px solid {rgba(p.good, 0.5)}; border-radius: 12px;
   font-weight: 600; padding: 10px 22px; }}
@@ -364,7 +389,7 @@ QPushButton#Ghost:hover {{ color: {p.accent}; }}
 QPushButton#Segment, QPushButton#Choice {{ background: transparent; border: none; border-radius: 10px; padding: 7px 16px;
   min-width: 34px; color: {p.muted}; }}
 QPushButton#Segment:hover, QPushButton#Choice:hover {{ color: {p.text}; background: {rgba(p.accent, 0.10)}; }}
-QPushButton#Segment:checked, QPushButton#Choice:checked {{ background: {hero_h}; color: #FFFFFF; font-weight: 600; }}
+QPushButton#Segment:checked, QPushButton#Choice:checked {{ background: {hero_h}; color: {p.hero_text}; font-weight: 600; }}
 QPushButton#SegmentSmall {{ background: transparent; border: none; border-radius: 8px; padding: 3px 9px; font-size: 8pt;
   min-width: 26px; color: {p.muted}; }}
 QPushButton#SegmentSmall:checked {{ background: {p.shallow}; color: {p.accent}; font-weight: 700; }}

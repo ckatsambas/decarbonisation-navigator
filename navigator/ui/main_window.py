@@ -11,7 +11,6 @@ from PySide6.QtWidgets import (
     QCheckBox,
     QDialog,
     QFrame,
-    QGraphicsBlurEffect,
     QGraphicsOpacityEffect,
     QGridLayout,
     QHBoxLayout,
@@ -62,6 +61,34 @@ class Segmented(QWidget):
             self.group.addButton(b)
             h.addWidget(b)
             self.buttons[value] = b
+
+
+class Dimmer(QWidget):
+    """The app behind a dialog fades into the dark, like Discord's pop-ups (decision 0022)."""
+
+    def __init__(self, parent: QWidget):
+        super().__init__(parent)
+        self.setAttribute(Qt.WidgetAttribute.WA_TransparentForMouseEvents, False)
+        self.level = 0.0
+        self.hide()
+
+    def fade(self, to: float, ms: int = 180, done=None) -> None:
+        self.setGeometry(self.parentWidget().rect())
+        self.show()
+        self.raise_()
+
+        def set_level(v: float) -> None:
+            self.level = v
+            self.update()
+            if v == to and done is not None:
+                done()
+        anim.tween(self, self.level, to, set_level, ms=ms)
+
+    def paintEvent(self, _e) -> None:  # noqa: N802 - Qt API
+        from PySide6.QtGui import QColor, QPainter
+        g = QPainter(self)
+        g.fillRect(self.rect(), QColor(0, 0, 0, int(255 * self.level)))
+        g.end()
 
 
 class MainWindow(QMainWindow):
@@ -416,13 +443,16 @@ class MainWindow(QMainWindow):
         centre = self.mapToGlobal(self.rect().center())             # in the middle of the window
         self.settings_pop.move(centre.x() - self.settings_pop.width() // 2,
                                centre.y() - self.settings_pop.height() // 2)
-        blur = QGraphicsBlurEffect()                                 # the app behind, lightly blurred
-        blur.setBlurRadius(7)
-        self.centralWidget().setGraphicsEffect(blur)
+        if getattr(self, "dimmer", None) is None:
+            self.dimmer = Dimmer(self)
+        self.dimmer.fade(0.62)                                       # the app behind fades into the dark
+        self.settings_pop.setWindowOpacity(0.0 if anim.enabled() else 1.0)
         self.settings_pop.open()
+        anim.tween(self.settings_pop, 0.0, 1.0, self.settings_pop.setWindowOpacity, ms=180, key="_fade")
 
     def _settings_closed(self, _result: int = 0) -> None:
-        self.centralWidget().setGraphicsEffect(None)
+        if getattr(self, "dimmer", None) is not None:
+            self.dimmer.fade(0.0, ms=160, done=self.dimmer.hide)
 
     # ------------------------------------------------------------------ screens
     def _in_project(self, on: bool) -> None:

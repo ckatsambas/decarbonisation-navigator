@@ -27,3 +27,4 @@ and what follows from it. These notes are the raw material for thesis chapter 6
 | [0019](0019-workbench.md) | Vessel profile on step 1, decarbonisation route with FuelEU limits on step 3, collapsible intelligence panel (input / calculated / recommendation), wrapping blocks, IBM Plex Sans; horizontal stepper kept |
 | [0020](0020-deep-sea.md) | Deep sea (dark, default) and Harbour (light) palettes, beige retired; one solid teal highlight; rounded flat panels, pill choices, open tables, smooth haloed lines; no gradients |
 | [0021](0021-node-flow.md) | Node flow: project map (one column per step, click to open) and the emissions-to-cost flow in step 2 (nodes only where the content is a flow); links weighted by share, moving particles, hover focus |
+| [0022](0022-olive-terrain.md) | Olive (light: olive/bark frame, ecru sheet) and Terrain (dark: green-black, mint, orange as exception) palettes; Manrope; 3D vessel model; dimmed backdrop for settings |

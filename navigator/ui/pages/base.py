@@ -14,6 +14,7 @@ class Page(QScrollArea):
 
     def __init__(self, state=None):
         super().__init__()
+        self.setObjectName("Page")
         self.state = state
         self.setWidgetResizable(True)
         self.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAsNeeded)   # never clip a narrow workspace

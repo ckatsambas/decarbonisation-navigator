@@ -62,32 +62,36 @@ class RouteStepper(QWidget):
         qp.setRenderHint(QPainter.RenderHint.Antialiasing)
         pts = self._points()
         # route line: solid where sailed, dashed where still ahead
-        sailed = QColor(p.accent)                            # the sailed route: one solid colour
+        # the step bar sits on the app's frame, so it takes the frame's colours (decision 0022)
+        acc, ink, soft = QColor(p.chrome_accent), QColor(p.chrome_text), QColor(p.chrome_muted)
+        dim = QColor(p.chrome_muted)
+        dim.setAlphaF(0.45)
+        sailed = acc
         for i in range(len(pts) - 1):
             if i < self.reached:
                 for w, a in ((9, 0.10), (5, 0.18)):
-                    halo = QColor(p.accent)
+                    halo = QColor(p.chrome_accent)
                     halo.setAlphaF(a)
                     qp.setPen(QPen(halo, w, Qt.PenStyle.SolidLine, Qt.PenCapStyle.RoundCap))
                     qp.drawLine(pts[i], pts[i + 1])
                 qp.setPen(QPen(sailed, 2.6, Qt.PenStyle.SolidLine, Qt.PenCapStyle.RoundCap))
             else:
-                qp.setPen(QPen(QColor(p.border), 1.6, Qt.PenStyle.DashLine))
+                qp.setPen(QPen(dim, 1.6, Qt.PenStyle.DashLine))
             qp.drawLine(pts[i], pts[i + 1])
         f = QFont(theme.FAMILIES[0])
         f.setFamilies(theme.FAMILIES)
         for i, pt in enumerate(pts):
             done, cur, open_ = i < self.current, i == self.current, i <= self.reached
             if cur:
-                ring = QColor(p.accent)
+                ring = QColor(p.chrome_accent)
                 ring.setAlphaF(0.22)
                 qp.setPen(Qt.PenStyle.NoPen)
                 qp.setBrush(ring)
                 qp.drawEllipse(pt, 16, 16)
-                pen = QPen(QColor(p.accent))
+                pen = QPen(QColor(acc))
                 pen.setWidthF(2.6)
                 qp.setPen(pen)
-                qp.setBrush(QColor(p.panel))
+                qp.setBrush(QColor(p.bg))
                 qp.drawEllipse(pt, 9, 9)
                 # small bow marker: the ship's position on the route
                 bow = QPainterPath()
@@ -96,19 +100,19 @@ class RouteStepper(QWidget):
                 bow.lineTo(pt.x() - 3, pt.y() + 3.6)
                 bow.closeSubpath()
                 qp.setPen(Qt.PenStyle.NoPen)
-                qp.setBrush(QColor(p.accent))
+                qp.setBrush(QColor(acc))
                 qp.drawPath(bow)
             else:
-                pen = QPen(QColor(p.accent if open_ else p.faint))
+                pen = QPen(acc if open_ else dim)
                 pen.setWidthF(1.8)
                 qp.setPen(pen)
-                qp.setBrush(sailed if done else QColor(p.panel if open_ else p.bg))
+                qp.setBrush(sailed if done else QColor(p.bg))
                 r = 7.5 if i == self._hover and open_ else 6.5
                 qp.drawEllipse(pt, r, r)
             f.setPointSizeF(9.2)
             f.setWeight(QFont.Weight.DemiBold if cur else QFont.Weight.Normal)
             qp.setFont(f)
-            qp.setPen(QColor(p.text if cur else (p.muted if open_ else p.faint)))
+            qp.setPen(ink if cur else (soft if open_ else dim))
             label = f"{i + 1}  {tr(self.keys[i])}"
             qp.drawText(QRectF(pt.x() - 80, pt.y() + 16, 160, 22), Qt.AlignmentFlag.AlignHCenter, label)
         qp.end()
