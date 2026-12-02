@@ -289,7 +289,14 @@ class Inputs(QWidget):
 
     # ------------------------------------------------------------------ build engine inputs
     def ship(self) -> Ship:
-        return Ship(imo=self.loaded.imo if self.loaded else "", name="", ship_type="",
+        name, ship_type = "", ""                      # carried through, so the steps can name the ship and its type
+        if self.loaded is not None:
+            name, ship_type = self.loaded.get("name", ""), self.loaded.get("ship_type", "")
+        elif self.standard:
+            from ...engine.library import IMO_TO_MRV
+            c = R.by_key(self.standard[0])
+            name, ship_type = c.label, IMO_TO_MRV.get(c.type, c.label)
+        return Ship(imo=self.loaded.imo if self.loaded else "", name=name, ship_type=ship_type,
                     category=self.category.currentData(), gross_tonnage=self.gt.value(),
                     ice_class=self.ice.currentData(), ets_scope_override=self.scope_override,
                     ets_coverage_ratio=self.coverage_ratio)

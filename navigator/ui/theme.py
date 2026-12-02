@@ -210,10 +210,10 @@ QFrame#Card:hover {{ border: 1px solid {rgba(p.accent, 0.7)}; }}
 #CardMeta {{ color: {p.muted}; font-size: 9pt; }}
 #CardValue {{ font-size: 18pt; font-weight: 600; color: {p.text}; }}
 #CardValueLabel {{ color: {p.muted}; font-size: 8.5pt; }}
-QFrame#NewCard {{ background: {tint}; border: 1px solid {tint_edge}; border-radius: 12px; }}
-QFrame#NewCard:hover {{ background: {hover_g}; }}
-QFrame#NewCard QLabel {{ color: {p.text}; }}
-#NewCardTitle {{ font-size: 14pt; font-weight: 600; color: {p.accent}; }}
+QFrame#NewCard {{ background: {rgba(p.chrome_accent, 0.10)}; border: 1px solid {rgba(p.chrome_accent, 0.45)}; border-radius: 12px; }}
+QFrame#NewCard:hover {{ background: {rgba(p.chrome_accent, 0.18)}; }}
+QFrame#NewCard QLabel {{ color: {p.chrome_muted}; }}
+QFrame#NewCard #NewCardTitle {{ font-size: 14pt; font-weight: 600; color: {p.chrome_text}; }}
 QToolButton#CardMenu {{ border: none; background: transparent; color: {p.faint}; font-size: 14pt; padding: 0 4px; }}
 QToolButton#CardMenu:hover {{ color: {p.accent}; }}
 QToolButton#CardMenu::menu-indicator {{ image: none; }}
@@ -420,6 +420,7 @@ QPushButton#Preset:checked {{ border: 1px solid {p.accent}; background: {p.shall
 
 QTableView::item:selected, QTableWidget::item:selected {{ background: {rgba(p.accent, 0.22)}; color: {p.text}; }}
 QSplitter::handle {{ background: transparent; width: 14px; }}
+QTableView, QTableWidget {{ selection-background-color: {tint}; selection-color: {p.text}; }}
 QTableView, QTableWidget {{ background: transparent; alternate-background-color: {rgba(p.text, 0.025)}; border: none;
   gridline-color: transparent; border-radius: 12px; }}
 QHeaderView::section {{ background: transparent; color: {p.faint}; border: none; border-bottom: 1px solid {p.border};
