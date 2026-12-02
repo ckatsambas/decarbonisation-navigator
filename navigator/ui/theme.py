@@ -168,8 +168,11 @@ def stylesheet(p: Palette) -> str:
     intel_bg = p.sheet
     hero_g, hero_h = hero(p), hero(p, True)
     hover_g = lift(p.hero_a, 112)
-    panel_g = p.panel                   # flat panels; a hairline edge separates them from the background
-    edge = rgba("#FFFFFF", 0.07) if dark else p.border
+    # sharp and translucent (decision 0024): glass panels over a faint dot grid, hairline edges, tight radii
+    panel_g = rgba("#FFFFFF", 0.035) if dark else rgba("#FFFFFF", 0.78)
+    tint = rgba(p.accent, 0.13 if dark else 0.10)                # a pick or a highlight: tinted, not filled
+    tint_edge = rgba(p.accent, 0.55 if dark else 0.45)
+    edge = rgba("#FFFFFF", 0.08) if dark else rgba(p.text, 0.11)
     glow = p.bg
     return f"""
 * {{ outline: 0; }}
@@ -177,7 +180,7 @@ QWidget {{ color: {p.text}; }}
 QMainWindow {{ background: {p.bg}; }}
 #Lobby, #ProjectBody {{ background: {glow}; }}
 /* the step's work sits on a sheet framed by the app's colours (decision 0022) */
-QScrollArea#Page {{ background: {p.sheet}; border: none; border-top-left-radius: 22px; border-top-right-radius: 22px; }}
+QScrollArea#Page {{ background: {p.sheet}; border: none; border-top-left-radius: 14px; border-top-right-radius: 14px; }}
 QScrollArea#Page > QWidget, #Content {{ background: transparent; }}
 
 /* ---------- top bar */
@@ -201,16 +204,16 @@ QLineEdit#ProjectName:focus {{ border: 1px solid {p.accent}; background: {p.pane
 #Hero {{ font-size: 26pt; font-weight: 700; }}
 #HeroLede {{ color: {p.muted}; font-size: 11.5pt; }}
 #SectionTitle {{ color: {p.text}; font-size: 10pt; font-weight: 600; }}
-QFrame#Card {{ background: {panel_g}; border: 1px solid {edge}; border-radius: 18px; }}
+QFrame#Card {{ background: {panel_g}; border: 1px solid {edge}; border-radius: 12px; }}
 QFrame#Card:hover {{ border: 1px solid {rgba(p.accent, 0.7)}; }}
 #CardTitle {{ font-size: 12.5pt; font-weight: 600; }}
 #CardMeta {{ color: {p.muted}; font-size: 9pt; }}
 #CardValue {{ font-size: 18pt; font-weight: 600; color: {p.text}; }}
 #CardValueLabel {{ color: {p.muted}; font-size: 8.5pt; }}
-QFrame#NewCard {{ background: {hero_g}; border: none; border-radius: 18px; }}
+QFrame#NewCard {{ background: {tint}; border: 1px solid {tint_edge}; border-radius: 12px; }}
 QFrame#NewCard:hover {{ background: {hover_g}; }}
-QFrame#NewCard QLabel {{ color: {p.hero_text}; }}
-#NewCardTitle {{ font-size: 14pt; font-weight: 600; color: {p.hero_text}; }}
+QFrame#NewCard QLabel {{ color: {p.text}; }}
+#NewCardTitle {{ font-size: 14pt; font-weight: 600; color: {p.accent}; }}
 QToolButton#CardMenu {{ border: none; background: transparent; color: {p.faint}; font-size: 14pt; padding: 0 4px; }}
 QToolButton#CardMenu:hover {{ color: {p.accent}; }}
 QToolButton#CardMenu::menu-indicator {{ image: none; }}
@@ -226,15 +229,16 @@ QPushButton#Link:hover {{ text-decoration: underline; }}
 #NavBar {{ background: {p.chrome2}; border: none; }}
 #NavBar QLabel, #NavBar QPushButton#Ghost {{ color: {p.chrome_muted}; }}
 #NavBar QPushButton#Ghost:hover {{ color: {p.chrome_text}; }}
-QPushButton#MapToggle {{ background: transparent; border: 1px solid {rgba(p.chrome_muted, 0.5)}; border-radius: 15px;
+QPushButton#MapToggle {{ background: transparent; border: 1px solid {rgba(p.chrome_muted, 0.4)}; border-radius: 8px;
   padding: 6px 16px; color: {p.chrome_muted}; font-weight: 600; }}
 QPushButton#MapToggle:hover {{ color: {p.chrome_text}; border-color: {p.chrome_text}; }}
-QPushButton#MapToggle:checked {{ background: {hero_g}; color: {p.hero_text}; border: 1px solid {hero_g}; }}
+QPushButton#MapToggle:checked {{ background: {rgba(p.chrome_accent, 0.16)}; color: {p.chrome_text};
+  border: 1px solid {rgba(p.chrome_accent, 0.7)}; }}
 #StepHint {{ color: {p.faint}; font-size: 9pt; }}
 #Question {{ font-size: 24pt; font-weight: 700; letter-spacing: -0.3px; }}
 #QuestionLede {{ color: {p.muted}; font-size: 10.5pt; }}
-#Sentence {{ font-size: 11.5pt; font-weight: 500; color: {p.hero_text}; background: {hero_g}; border: none;
-  border-radius: 16px; padding: 16px 20px; }}
+#Sentence {{ font-size: 11.5pt; font-weight: 500; color: {p.text}; background: {tint}; border: 1px solid {tint_edge};
+  border-radius: 10px; padding: 14px 18px; }}
 #BigNumber {{ font-size: 26pt; font-weight: 700; letter-spacing: -0.4px; }}
 #BigLabel {{ color: {p.muted}; font-size: 9pt; font-weight: 600; }}
 #BigSub {{ color: {p.faint}; font-size: 8.5pt; }}
@@ -245,8 +249,8 @@ QPushButton#MapToggle:checked {{ background: {hero_g}; color: {p.hero_text}; bor
 /* ---------- shared content */
 #PageTitle {{ font-size: 17pt; font-weight: 600; }}
 #PageLede {{ color: {p.muted}; font-size: 10pt; }}
-#Panel {{ background: {panel_g}; border: 1px solid {edge}; border-radius: 18px; }}
-#PanelTitle {{ color: {p.text}; font-size: 11.5pt; font-weight: 600; padding-bottom: 4px; }}
+#Panel {{ background: {panel_g}; border: 1px solid {edge}; border-radius: 12px; }}
+#PanelTitle {{ color: {p.muted}; font-size: 10pt; font-weight: 600; letter-spacing: 0.2px; padding-bottom: 4px; }}
 #Muted {{ color: {p.muted}; }}
 #Faint {{ color: {p.faint}; font-size: 8.5pt; }}
 #KpiLabel {{ color: {p.muted}; font-size: 8.5pt; }}
@@ -254,7 +258,8 @@ QPushButton#MapToggle:checked {{ background: {hero_g}; color: {p.hero_text}; bor
 #Placeholder {{ background: {p.panel}; border: 1px dashed {p.border}; border-radius: 6px; padding: 24px; color: {p.muted}; }}
 QToolButton#ReadMore {{ border: none; background: transparent; color: {p.faint}; font-size: 8.5pt; padding: 0; }}
 QToolButton#ReadMore:hover, QToolButton#ReadMore:checked {{ color: {p.accent}; }}
-#ReadMoreBody {{ color: {p.muted}; font-size: 8.5pt; background: {p.panel_alt}; border-radius: 10px; padding: 10px 12px; }}
+#ReadMoreBody {{ color: {p.muted}; font-size: 8.5pt; background: {panel_g}; border: 1px solid {edge}; border-radius: 8px;
+  padding: 10px 12px; }}
 QToolButton#Fold {{ border: none; border-top: 1px solid {p.border}; background: transparent; color: {p.muted};
   font-size: 9.5pt; font-weight: 600; padding: 12px 0 6px 0; text-align: left; }}
 QToolButton#Fold:hover, QToolButton#Fold:checked {{ color: {p.accent}; }}
@@ -270,7 +275,7 @@ QToolButton#Cross:checked {{ color: {p.bad}; border-color: {p.bad}; background: 
 #JudgeName {{ font-size: 9.5pt; }}
 /* ---------- WAP and the method chooser (decision 0016) */
 QPushButton#MethodCard, QPushButton#MethodCardMain {{ background: {panel_g}; border: 1px solid {edge};
-    border-radius: 20px; text-align: left; padding: 0; }}
+    border-radius: 12px; text-align: left; padding: 0; }}
 QPushButton#MethodCardMain {{ border: 2px solid {p.accent}; background: {p.shallow}; }}
 QPushButton#MethodCard:hover, QPushButton#MethodCardMain:hover {{ border: 2px solid {p.accent}; }}
 #MethodShort {{ color: {p.text}; font-size: 30pt; font-weight: 800; letter-spacing: 3px; }}
@@ -279,18 +284,18 @@ QPushButton#MethodCard:hover, QPushButton#MethodCardMain:hover {{ border: 2px so
 #MethodLevelMain {{ color: {p.accent}; font-size: 9pt; font-weight: 600; }}
 #MethodBadge {{ color: {p.hero_text}; background: {hero_h}; border-radius: 8px; padding: 3px 10px;
     font-weight: 800; font-size: 10pt; letter-spacing: 1.5px; }}
-QPushButton#StepPill {{ border-radius: 14px; min-height: 16px; padding: 5px 16px; font-weight: 600; font-size: 9pt;
+QPushButton#StepPill {{ border-radius: 8px; min-height: 16px; padding: 5px 16px; font-weight: 600; font-size: 9pt;
     border: 1px solid {p.border}; background: {p.panel}; color: {p.faint}; }}
-QPushButton#StepPill[state="current"] {{ background: {hero_h}; color: {p.hero_text}; border: 1px solid {hero_h};
-    border-radius: 14px; }}
+QPushButton#StepPill[state="current"] {{ background: {tint}; color: {p.text}; border: 1px solid {tint_edge};
+    border-radius: 8px; }}
 QPushButton#StepPill[state="done"] {{ color: {p.accent}; border: 1px solid {p.accent}; }}
 QPushButton#StepPill:hover {{ border: 1px solid {p.accent}; }}
 #StepLine {{ background: {p.border}; }}
-QFrame#StageRow {{ background: transparent; border: 1px solid {p.border}; border-radius: 20px; }}
-QFrame#StageRowCurrent {{ background: {rgba(p.accent, 0.05)}; border: 1px solid {p.accent}; border-radius: 20px; }}
+QFrame#StageRow {{ background: transparent; border: 1px solid {edge}; border-radius: 12px; }}
+QFrame#StageRowCurrent {{ background: {rgba(p.accent, 0.04)}; border: 1px solid {tint_edge}; border-radius: 12px; }}
 #StageNum, #StageNumDone {{ min-width: 28px; max-width: 28px; min-height: 28px; max-height: 28px; border-radius: 14px;
     font-weight: 700; font-size: 10pt; }}
-#StageNum {{ background: {hero_h}; color: {p.hero_text}; }}
+#StageNum {{ background: {tint}; color: {p.accent}; border: 1px solid {tint_edge}; }}
 #StageNumDone {{ background: {p.panel_alt}; color: {p.muted}; border: 1px solid {p.border}; }}
 #StageQuestion {{ color: {p.text}; font-size: 16pt; font-weight: 700; padding: 4px 0 2px 2px; }}
 #StageSay {{ color: {p.muted}; font-size: 10.5pt; }}
@@ -303,18 +308,18 @@ QToolButton#IntelToggle:hover {{ color: {p.accent}; }}
 #IntelKicker {{ color: {p.accent}; font-size: 9pt; font-weight: 600; }}
 #IntelHeading {{ color: {p.text}; font-size: 15pt; font-weight: 600; }}
 #IntelSub {{ color: {p.muted}; font-size: 9.5pt; }}
-QFrame#InsightInput {{ background: transparent; border: 1px dashed {p.border}; border-radius: 14px; }}
-QFrame#InsightCalc {{ background: {panel_g}; border: 1px solid {edge}; border-radius: 14px; }}
-QFrame#InsightAdvice {{ background: {hero_g}; border: none; border-radius: 14px; }}
-QFrame#InsightAdvice QLabel {{ color: {p.hero_text}; }}
+QFrame#InsightInput {{ background: transparent; border: 1px dashed {edge}; border-radius: 10px; }}
+QFrame#InsightCalc {{ background: {panel_g}; border: 1px solid {edge}; border-radius: 10px; }}
+QFrame#InsightAdvice {{ background: {tint}; border: 1px solid {tint_edge}; border-radius: 10px; }}
+QFrame#InsightAdvice QLabel {{ color: {p.text}; }}
 #TagInput {{ color: {p.muted}; border: 1px solid {p.border}; border-radius: 8px; padding: 1px 8px; font-size: 8pt; }}
 #TagCalc {{ color: {p.text}; background: {p.panel}; border-radius: 8px; padding: 1px 8px; font-size: 8pt; }}
-#TagAdvice {{ color: {p.hero_text}; background: {rgba("#FFFFFF", 0.18)}; border-radius: 8px; padding: 1px 8px; font-size: 8pt;
+#TagAdvice {{ color: {p.accent}; background: {tint}; border-radius: 8px; padding: 1px 8px; font-size: 8pt;
     font-weight: 600; }}
 #InsightTitle {{ color: {p.muted}; font-size: 9.5pt; }}
 #InsightValue {{ color: {p.text}; font-size: 17pt; font-weight: 600; }}
 #InsightText {{ color: {p.text}; font-size: 9.5pt; }}
-QFrame#SettingsCard {{ background: {p.panel}; border: 1px solid {edge}; border-radius: 20px; }}
+QFrame#SettingsCard {{ background: {p.panel}; border: 1px solid {edge}; border-radius: 12px; }}
 #SettingsTitle {{ color: {p.text}; font-size: 15pt; font-weight: 600; padding-bottom: 6px; }}
 #SettingLabel {{ color: {p.text}; font-size: 11pt; }}
 #SettingVersion {{ color: {p.faint}; font-size: 9pt; }}
@@ -325,7 +330,7 @@ QFrame#Rule {{ background: {p.border}; border: none; }}
 #WelBrand {{ color: {p.muted}; font-size: 10pt; font-weight: 600; }}
 #WelTitle {{ font-size: 30pt; font-weight: 700; color: {p.text}; }}
 #WelSub {{ font-size: 12.5pt; color: {p.muted}; }}
-QFrame#WelCard {{ background: {panel_g}; border: 1px solid {edge}; border-radius: 22px; }}
+QFrame#WelCard {{ background: {panel_g}; border: 1px solid {edge}; border-radius: 14px; }}
 QPushButton#AuthTab {{ background: transparent; border: none; border-bottom: 2px solid {p.border}; color: {p.muted};
     padding: 8px 14px; font-size: 10.5pt; }}
 QPushButton#AuthTab:checked {{ color: {p.accent}; border-bottom: 3px solid {p.accent}; font-weight: 600; }}
@@ -355,7 +360,7 @@ QToolButton#HelpChip {{ background: transparent; color: {p.muted}; border: 1px s
 QToolButton#HelpChip:hover {{ color: {p.accent}; border-color: {p.accent}; }}
 QToolButton#HelpChip::menu-indicator {{ image: none; width: 0; }}
 QToolButton#AccountChip::menu-indicator {{ image: none; width: 0; }}
-QFrame#TourBubble {{ background: {p.panel}; border: 2px solid {p.accent}; border-radius: 14px; }}
+QFrame#TourBubble {{ background: {p.panel}; border: 1px solid {p.accent}; border-radius: 10px; }}
 #TourCount {{ color: {p.accent}; font-size: 9pt; font-weight: 600; }}
 #TourTitle {{ font-size: 13pt; font-weight: 700; color: {p.text}; }}
 #TourText {{ font-size: 10.5pt; color: {p.muted}; }}
@@ -377,37 +382,39 @@ QCheckBox::indicator:checked {{ background: {p.panel}; border: 1px solid {p.acce
 QCheckBox::indicator:hover {{ border-color: {p.accent}; }}
 
 QLineEdit, QDoubleSpinBox, QSpinBox, QComboBox {{
-  background: {p.panel_alt}; border: 1px solid {edge}; border-radius: 10px; padding: 7px 11px;
+  background: {panel_g}; border: 1px solid {edge}; border-radius: 8px; padding: 7px 11px;
   selection-background-color: {p.accent}; selection-color: {p.accent_text}; }}
-QLineEdit#Search {{ font-size: 12pt; padding: 12px 16px; border-radius: 14px; }}
+QLineEdit#Search {{ font-size: 12pt; padding: 11px 15px; border-radius: 10px; }}
 QLineEdit:focus, QDoubleSpinBox:focus, QSpinBox:focus, QComboBox:focus {{ border: 1px solid {p.accent}; }}
 QDoubleSpinBox, QSpinBox {{ font-weight: 600; }}
 QDoubleSpinBox::up-button, QDoubleSpinBox::down-button, QSpinBox::up-button, QSpinBox::down-button {{ width: 0; border: none; }}
 QComboBox::drop-down {{ border: none; width: 22px; }}
-QComboBox QAbstractItemView {{ background: {p.panel}; border: 1px solid {p.border}; border-radius: 10px; padding: 4px;
+QComboBox QAbstractItemView {{ background: {p.panel}; border: 1px solid {edge}; border-radius: 8px; padding: 4px;
   selection-background-color: {p.shallow};
   selection-color: {p.text}; }}
 
-QPushButton {{ background: {p.panel_alt}; border: 1px solid {edge}; border-radius: 10px; padding: 7px 14px; }}
+QPushButton {{ background: {panel_g}; border: 1px solid {edge}; border-radius: 8px; padding: 7px 14px; }}
 QPushButton:hover {{ border-color: {p.accent}; color: {p.accent}; }}
 QPushButton:disabled {{ color: {p.faint}; }}
-QPushButton#Primary {{ background: {hero_h}; color: {p.hero_text}; border: none; border-radius: 12px; font-weight: 600;
+QPushButton#Primary {{ background: {hero_h}; color: {p.hero_text}; border: none; border-radius: 8px; font-weight: 600;
   padding: 10px 22px; }}
 QPushButton#Primary:hover {{ background: {hover_g}; color: {p.hero_text}; }}
 QPushButton#Primary:disabled {{ background: {p.panel_alt}; color: {p.faint}; border: 1px solid {p.border}; }}
-QPushButton#Chosen {{ background: {rgba(p.good, 0.14)}; color: {p.good}; border: 1px solid {rgba(p.good, 0.5)}; border-radius: 12px;
+QPushButton#Chosen {{ background: {rgba(p.good, 0.14)}; color: {p.good}; border: 1px solid {rgba(p.good, 0.5)}; border-radius: 8px;
   font-weight: 600; padding: 10px 22px; }}
 QPushButton#Ghost {{ background: transparent; border: none; color: {p.muted}; padding: 9px 14px; }}
 QPushButton#Ghost:hover {{ color: {p.accent}; }}
-#Track {{ background: {p.panel_alt}; border: 1px solid {edge}; border-radius: 13px; }}
-QPushButton#Segment, QPushButton#Choice {{ background: transparent; border: none; border-radius: 10px; padding: 7px 16px;
+#Track {{ background: {panel_g}; border: 1px solid {edge}; border-radius: 9px; }}
+QPushButton#Segment, QPushButton#Choice {{ background: transparent; border: 1px solid transparent; border-radius: 6px;
+  padding: 6px 15px;
   min-width: 34px; color: {p.muted}; }}
 QPushButton#Segment:hover, QPushButton#Choice:hover {{ color: {p.text}; background: {rgba(p.accent, 0.10)}; }}
-QPushButton#Segment:checked, QPushButton#Choice:checked {{ background: {hero_h}; color: {p.hero_text}; font-weight: 600; }}
+QPushButton#Segment:checked, QPushButton#Choice:checked {{ background: {tint}; color: {p.text}; border: 1px solid {tint_edge};
+  font-weight: 600; }}
 QPushButton#SegmentSmall {{ background: transparent; border: none; border-radius: 8px; padding: 3px 9px; font-size: 8pt;
   min-width: 26px; color: {p.muted}; }}
 QPushButton#SegmentSmall:checked {{ background: {p.shallow}; color: {p.accent}; font-weight: 700; }}
-QPushButton#Preset {{ text-align: left; padding: 12px 14px; border-radius: 14px; background: {panel_g}; border: 1px solid {edge};
+QPushButton#Preset {{ text-align: left; padding: 12px 14px; border-radius: 10px; background: {panel_g}; border: 1px solid {edge};
   font-size: 9.5pt; }}
 QPushButton#Preset:checked {{ border: 1px solid {p.accent}; background: {p.shallow}; color: {p.text}; font-weight: 600; }}
 
@@ -431,7 +438,7 @@ QScrollBar::handle:vertical {{ background: {p.border}; border-radius: 5px; min-h
 QScrollBar::add-line, QScrollBar::sub-line {{ height: 0; width: 0; }}
 QScrollBar:horizontal {{ background: transparent; height: 10px; }}
 QScrollBar::handle:horizontal {{ background: {p.border}; border-radius: 5px; min-width: 30px; }}
-QMenu {{ background: {p.panel}; border: 1px solid {p.border}; border-radius: 12px; padding: 6px; }}
+QMenu {{ background: {p.panel}; border: 1px solid {edge}; border-radius: 8px; padding: 6px; }}
 QMenu::item {{ padding: 7px 22px; border-radius: 8px; }}
 QMenu::item:selected {{ background: {p.shallow}; color: {p.accent}; }}
 QToolTip {{ background: {p.panel_alt}; color: {p.text}; border: 1px solid {p.border}; border-radius: 8px; padding: 8px; }}

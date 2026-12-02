@@ -76,7 +76,7 @@ class DecarbRoute(AnimatedChart):
             track.quadTo(mid, QPointF((a.x() + b.x()) / 2, (a.y() + b.y()) / 2))
             track.quadTo(QPointF((a.x() + b.x()) / 2, b.y()), b)
         fill_under(g, track, bottom + 6, top, p.accent, 0.12)
-        glow(g, track, p.accent, 3)
+        glow(g, track, p.accent, 2.2)
         names = ["start", "operational", "technical", "fuels", "target"]
         for i, (pt, key) in enumerate(zip(pts, names, strict=True)):
             last = i == n - 1

@@ -37,7 +37,7 @@ def with_alpha(col: QColor | str, a: float) -> QColor:
 def glow(g: QPainter, path: QPainterPath, col: QColor | str, width: float = 2.4) -> None:
     """A line with a soft halo under it, like a lit track on a night display (decision 0020)."""
     g.setBrush(Qt.BrushStyle.NoBrush)
-    for w, a in ((width * 4.5, 0.07), (width * 2.4, 0.14)):
+    for w, a in ((width * 3.6, 0.06), (width * 2.0, 0.12)):
         g.setPen(QPen(with_alpha(col, a), w, Qt.PenStyle.SolidLine, Qt.PenCapStyle.RoundCap, Qt.PenJoinStyle.RoundJoin))
         g.drawPath(path)
     g.setPen(QPen(QColor(col), width, Qt.PenStyle.SolidLine, Qt.PenCapStyle.RoundCap, Qt.PenJoinStyle.RoundJoin))
@@ -269,7 +269,7 @@ class StackedBarChart(AnimatedChart):
             yy = y(tv)
             if yy < r.top() - 4 or yy > r.bottom() + 4:
                 continue
-            g.setPen(QPen(theme.c("grid"), 1))
+            g.setPen(QPen(theme.c("grid"), 1, Qt.PenStyle.DotLine))
             g.drawLine(QPointF(r.left(), yy), QPointF(r.right(), yy))
             g.setPen(theme.c("faint"))
             g.drawText(QRectF(0, yy - 8, r.left() - 8, 16), Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter,
@@ -345,7 +345,7 @@ class StackedBarChart(AnimatedChart):
                     started = True
             if self._mask.all() and len(pts) > 1:
                 path = smooth(pts)
-            glow(g, path, col, 2.4)
+            glow(g, path, col, 1.9)
             g.setBrush(theme.c("panel"))
             g.setPen(QPen(col, 2))
             for pt in pts:
@@ -436,7 +436,7 @@ class CashFlowChart(AnimatedChart):
         top_abs = max(abs(self._ticks[0]), abs(self._ticks[-1]))
         g.setFont(theme.ui_font(8))
         for tv in self._ticks:
-            g.setPen(QPen(theme.c("grid"), 1))
+            g.setPen(QPen(theme.c("grid"), 1, Qt.PenStyle.DotLine))
             g.drawLine(QPointF(r.left(), y(tv)), QPointF(r.right(), y(tv)))
             g.setPen(theme.c("faint"))
             g.drawText(QRectF(0, y(tv) - 8, r.left() - 8, 16), Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter,
@@ -463,7 +463,7 @@ class CashFlowChart(AnimatedChart):
         pts = [QPointF(r.left() + slot * (i + 0.5), y(cum[i])) for i in range(n)]
         path = smooth(pts)
         fill_under(g, path, y(0), r.top(), p.accent, 0.12)
-        glow(g, path, p.accent, 2.4)
+        glow(g, path, p.accent, 1.9)
         g.setPen(Qt.PenStyle.NoPen)
         g.setBrush(with_alpha(p.accent, 0.25))
         g.drawEllipse(pts[-1], 8, 8)
@@ -536,7 +536,7 @@ class HBarChart(AnimatedChart):
         k = 0.0
         while k <= top + 1e-9:
             x = r.left() + k / top * r.width()
-            g.setPen(QPen(theme.c("grid"), 1))
+            g.setPen(QPen(theme.c("grid"), 1, Qt.PenStyle.DotLine))
             g.drawLine(QPointF(x, r.top()), QPointF(x, r.bottom()))
             g.setPen(theme.c("faint"))
             g.drawText(QRectF(x - 24, r.bottom() + 3, 48, 14), Qt.AlignmentFlag.AlignCenter,

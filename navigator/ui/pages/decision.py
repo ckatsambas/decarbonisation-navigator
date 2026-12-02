@@ -262,9 +262,14 @@ class StepDecision(Page):
                 it = QTableWidgetItem(text)
                 if j:
                     it.setTextAlignment(Qt.AlignmentFlag.AlignCenter)
-                if 1 <= j <= 5 and text == "1":
-                    it.setForeground(QColor(p.accent_text))
-                    it.setBackground(QColor(p.accent))
+                if 1 <= j <= 5 and text == "1":                   # first place: tinted, not filled (0024)
+                    tint = QColor(p.accent)
+                    tint.setAlphaF(0.18)
+                    it.setForeground(QColor(p.accent))
+                    it.setBackground(tint)
+                    f = it.font()
+                    f.setBold(True)
+                    it.setFont(f)
                 self.table.setItem(r, j, it)
         self.best_key = self.alts[order[0]].key
         keys = [a.key for a in self.alts]
