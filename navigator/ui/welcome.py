@@ -79,7 +79,7 @@ class Ocean(QWidget):
         super().__init__()
         self.phase = 0.0
         self.pos_t = 0.0                 # ship position along the route, 0 … len(WAYPOINTS) − 1
-        rnd = random.Random(11)
+        rnd = random.Random(11)  # nosec B311 - decoration (stars on the welcome screen), not security
         self.dots = [(rnd.random(), rnd.random(), rnd.uniform(0.6, 2.2), rnd.uniform(0.2, 1.0)) for _ in range(90)]
         self._timer = QTimer(self)
         self._timer.setInterval(33)

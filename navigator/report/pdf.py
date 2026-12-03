@@ -31,7 +31,8 @@ ACCENT, RED, ETS, FUELEU, IMO = "#1F6F78", "#C2493A", "#1E4B70", "#4F84AD", "#97
 SOFT = ["#4A82A8", "#5A9C7C", "#8379B0", "#C79A45", "#B8728A", "#7C9A55", "#5FA9BE", "#A9805A"]
 FONT = "DejaVu Sans"
 SMAA_MAX = 12                         # options shown in the rank-acceptability chart
-plt.rcParams.update({"font.family": FONT, "font.size": 8.5, "axes.edgecolor": FAINT,
+plt.rcParams.update({"text.parse_math": False,      # names are data: '$' must never start maths (0025)
+                     "font.family": FONT, "font.size": 8.5, "axes.edgecolor": FAINT,
                      "axes.labelcolor": MUTED, "xtick.color": MUTED, "ytick.color": MUTED, "axes.titlecolor": INK})
 
 _T2P = TextToPath()

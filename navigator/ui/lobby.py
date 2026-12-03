@@ -21,6 +21,7 @@ from PySide6.QtWidgets import (
 )
 
 from ..data.projects import SUFFIX, Project, ProjectStore
+from ..data.safety import clean_text
 from ..i18n import eur_short, num, tr
 from .pages.ship import MrvImporter
 from .project_view import STEP_KEYS
@@ -213,7 +214,7 @@ class Lobby(QScrollArea):
             p = self.store.load(pid)
             name, ok = QInputDialog.getText(self, tr("lobby.menu.rename"), tr("lobby.name"), text=p.name)
             if ok:
-                p.name = name.strip()
+                p.name = clean_text(name)
                 self.store.save(p)
                 self.refresh()
         elif action == "duplicate":

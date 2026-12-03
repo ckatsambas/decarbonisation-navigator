@@ -24,21 +24,30 @@ def _sheet_name(title: str, used: set[str]) -> str:
     return name
 
 
+def safe_cell(ws, row: int, col: int, v):
+    """Text is always text: a ship or option name that starts with '=' must never become a formula
+    when the workbook is opened (formula injection, decision 0025)."""
+    cell = ws.cell(row, col, v)
+    if isinstance(v, str) and cell.data_type == "f":
+        cell.data_type = "s"
+    return cell
+
+
 def _write(ws, t: Table, row: int = 1) -> int:
-    ws.cell(row, 1, t.title).font = Font(bold=True, size=12, color="0F6E78")
+    safe_cell(ws, row, 1, t.title).font = Font(bold=True, size=12, color="0F6E78")
     row += 1
     if t.note:
-        ws.cell(row, 1, t.note).alignment = Alignment(wrap_text=False)
+        safe_cell(ws, row, 1, t.note).alignment = Alignment(wrap_text=False)
         row += 1
     for c, h in enumerate(t.header, start=1):
-        cell = ws.cell(row, c, h)
+        cell = safe_cell(ws, row, c, h)
         cell.font = Font(bold=True, color="56677A")
         cell.fill = HEAD
     row += 1
     fmts = t.formats or ["text"] * len(t.header)
     for r in t.rows:
         for c, v in enumerate(r, start=1):
-            cell = ws.cell(row, c, v)
+            cell = safe_cell(ws, row, c, v)
             f = fmts[c - 1] if c - 1 < len(fmts) else "text"
             if f in FORMATS and isinstance(v, (int, float)):
                 cell.number_format = FORMATS[f]
@@ -55,17 +64,17 @@ def build_xlsx(data: ReportData, path: str | Path) -> Path:
     ws = wb.active
     used: set[str] = set()
     ws.title = _sheet_name(data.labels.get("summary", "Summary"), used)
-    ws.cell(1, 1, data.title).font = Font(bold=True, size=14)
-    ws.cell(2, 1, data.subtitle)
+    safe_cell(ws, 1, 1, data.title).font = Font(bold=True, size=14)
+    safe_cell(ws, 2, 1, data.subtitle)
     ws.cell(3, 1, f"{data.date} · Decarbonisation Navigator v{data.version}")
     r = 5
     for line in data.summary:
-        ws.cell(r, 1, line)
+        safe_cell(ws, r, 1, line)
         r += 1
     r += 1
     for k, v in data.settings:
-        ws.cell(r, 1, k).font = Font(color="56677A")
-        ws.cell(r, 2, v)
+        safe_cell(ws, r, 1, k).font = Font(color="56677A")
+        safe_cell(ws, r, 2, v)
         r += 1
     ws.column_dimensions["A"].width = 48
     ws.column_dimensions["B"].width = 40

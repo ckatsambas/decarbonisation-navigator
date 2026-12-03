@@ -25,6 +25,9 @@ from datetime import date, datetime
 from pathlib import Path
 
 from ..engine.models import AnnualEmissions, ScopeSplit, Ship, ShipCategory
+from .safety import check_workbook, clean_text
+
+_IDENT = re.compile(r"^[a-z_][a-z0-9_]*$")
 
 SCHEMA_VERSION = 1
 FILE_RE = re.compile(r"(?P<year>\d{4})-v(?P<version>\d+)-(?P<gen>\d{8})")
@@ -300,6 +303,7 @@ def import_files(paths: Iterable[Path], db: Path | None = None, *, force: bool =
         for k, path in enumerate(paths):
             if progress:
                 progress(k, len(paths), path.name)
+            check_workbook(path)                          # a plain xlsx within size limits, never a zip bomb
             year_f, version, generated = parse_release(path)
             rows: list[dict] = []
             n_partial = 0
@@ -319,7 +323,9 @@ def import_files(paths: Iterable[Path], db: Path | None = None, *, force: bool =
             fields = ["imo", "year", "partial", "period_start", "period_end", *TEXT_FIELDS, *NUMERIC_FIELDS]
             with con:
                 con.execute("DELETE FROM reports WHERE year=?", (year,))
-                con.executemany(f"INSERT INTO reports ({', '.join(fields)}) VALUES ({', '.join('?' * len(fields))})",
+                if not all(_IDENT.match(f) for f in fields):   # column names come from this module's schema
+                    raise ValueError("unexpected column name")
+                con.executemany(f"INSERT INTO reports ({', '.join(fields)}) VALUES ({', '.join('?' * len(fields))})",  # nosec B608
                                 [[r.get(f) for f in fields] for r in rows])
                 con.execute("INSERT OR REPLACE INTO releases VALUES (?,?,?,?,?,?,?)",
                             (year, version, generated, path.name, datetime.now().astimezone().isoformat(timespec="seconds"),
@@ -420,14 +426,15 @@ def ensure_database(db: Path | None = None, bundle: Path | None = None) -> str:
             src = Path(tmp) / "bundle.sqlite"
             _decompress(bundle, src)
             con.execute("ATTACH DATABASE ? AS b", (str(src),))
-            cols = [r[1] for r in con.execute("PRAGMA table_info(reports)") if r[1] != "id"]
+            cols = [r[1] for r in con.execute("PRAGMA table_info(reports)") if r[1] != "id" and _IDENT.match(r[1])]
             col_list = ", ".join(cols)
             newer = [(y, v) for y, v in con.execute("SELECT year, version FROM b.releases")
                      if have.get(y, -1) < (v or 0) or (stale and have.get(y, -1) <= (v or 0))]
             with con:
                 for y, _ in newer:
                     con.execute("DELETE FROM reports WHERE year = ?", (y,))
-                    con.execute(f"INSERT INTO reports ({col_list}) SELECT {col_list} FROM b.reports WHERE year = ?", (y,))
+                    con.execute(f"INSERT INTO reports ({col_list}) SELECT {col_list} FROM b.reports WHERE year = ?",  # nosec B608
+                                (y,))                     # col_list: identifiers of our own table, checked above
                     con.execute("INSERT OR REPLACE INTO releases SELECT * FROM b.releases WHERE year = ?", (y,))
                 if newer:
                     _rebuild_ships(con)
@@ -632,11 +639,13 @@ class MrvDatabase:
             args.append(ship_type)
         sql += " ORDER BY (imo = ?) DESC, last_year DESC, name LIMIT ?"
         args += [text.strip(), limit]
-        return [ShipSummary(r["imo"], r["name"] or "", r["ship_type"] or "", r["company_name"], r["first_year"],
-                            r["last_year"]) for r in self.con.execute(sql, args)]
+        return [ShipSummary(clean_text(r["imo"], 12), clean_text(r["name"]), clean_text(r["ship_type"]),
+                            clean_text(r["company_name"]) or None, r["first_year"], r["last_year"])
+                for r in self.con.execute(sql, args)]
 
     def history(self, imo: str) -> list[ShipYear]:
-        rows = [dict(r) for r in self.con.execute("SELECT * FROM reports WHERE imo=? ORDER BY year, period_end", (imo,))]
+        rows = [{k: clean_text(v) if isinstance(v, str) else v for k, v in dict(r).items()}   # names are data from outside
+                for r in self.con.execute("SELECT * FROM reports WHERE imo=? ORDER BY year, period_end", (imo,))]
         by_year: dict[int, list[dict]] = {}
         for r in rows:
             by_year.setdefault(r["year"], []).append(r)

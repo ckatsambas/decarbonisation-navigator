@@ -67,6 +67,8 @@ def main() -> int:
     QApplication.setOrganizationName(APP_ORG)
     QApplication.setApplicationName(APP_NAME)
     scale = str(QSettings(APP_ORG, APP_NAME).value("ui_scale", "100"))
+    if scale not in ("90", "100", "110", "125", "150"):            # same as welcome.SCALES; an edited setting must not crash (0025)
+        scale = "100"
     if scale != "100" and "QT_SCALE_FACTOR" not in os.environ:      # interface size (decision 0015)
         os.environ["QT_SCALE_FACTOR"] = f"{int(scale) / 100:.2f}"
     from .ui import theme

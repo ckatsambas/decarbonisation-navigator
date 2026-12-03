@@ -13,6 +13,17 @@ def amp(text: str) -> str:
     return text.replace("&", "&&")
 
 
+def open_link(url: str, schemes: tuple[str, ...] = ("https", "http")) -> bool:
+    """Open a link only if it uses an allowed scheme, so no text can launch a program or a local file
+    (decision 0025)."""
+    from PySide6.QtCore import QUrl
+    from PySide6.QtGui import QDesktopServices
+    q = QUrl(url)
+    if not q.isValid() or q.scheme().lower() not in schemes:
+        return False
+    return QDesktopServices.openUrl(q)
+
+
 def label(text: str = "", name: str | None = None, wrap: bool = False) -> QLabel:
     lab = QLabel(text)
     if name:

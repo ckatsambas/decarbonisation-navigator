@@ -931,5 +931,6 @@
   "map.cii.sub": "carbon intensity rating",
   "map.flow.exposure": "From emissions to cost",
   "map.cut.sub": "emissions · NPV {v}",
-  "map.cut.only": "emissions"
+  "map.cut.only": "emissions",
+  "auth.err.long": "A password can have at most {n} characters."
 }

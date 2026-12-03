@@ -15,6 +15,7 @@ from pathlib import Path
 
 from .. import __version__
 from .mrv import default_db_path
+from .safety import as_int, clean_text, plain_json, read_json, safe_id
 
 SUFFIX = ".dnproj"
 FORMAT = 1
@@ -45,8 +46,29 @@ class Project:
 
     @classmethod
     def from_dict(cls, d: dict) -> Project:
-        known = {f for f in cls.__dataclass_fields__}
-        return cls(**{k: v for k, v in d.items() if k in known})
+        """A project from a file someone else may have written: every field is checked and cleaned
+        (decision 0025). Raises ValueError (UnsafeInput) when the file is not a project."""
+        if not isinstance(d, dict):
+            raise ValueError("not a project file")
+        d = plain_json(d)
+        ship = d.get("ship")
+        if isinstance(ship, dict):
+            ship = {"imo": clean_text(ship.get("imo"), 12), "year": as_int(ship.get("year"), 1900, 2200, 2018),
+                    "name": clean_text(ship.get("name")), "type": clean_text(ship.get("type"))}
+        else:
+            ship = None
+        return cls(id=safe_id(d.get("id"), lambda: uuid.uuid4().hex[:12]),
+                   name=clean_text(d.get("name")),
+                   created=clean_text(d.get("created"), 40) or now(),
+                   updated=clean_text(d.get("updated"), 40) or now(),
+                   step=as_int(d.get("step"), 0, STEPS - 1, 0),
+                   reached=as_int(d.get("reached"), 0, STEPS - 1, 0),
+                   view=d.get("view") if d.get("view") in ("eu", "ww") else "eu",
+                   ship=ship,
+                   inputs=d.get("inputs") if isinstance(d.get("inputs"), dict) else {},
+                   summary=d.get("summary") if isinstance(d.get("summary"), dict) else {},
+                   format=as_int(d.get("format"), 0, 1000, FORMAT),
+                   app_version=clean_text(d.get("app_version"), 20))
 
 
 def default_dir() -> Path:
@@ -57,22 +79,27 @@ def default_dir() -> Path:
 class ProjectStore:
     def __init__(self, folder: Path | None = None):
         self.folder = Path(folder) if folder else default_dir()
-        self.folder.mkdir(parents=True, exist_ok=True)
+        self.folder.mkdir(parents=True, exist_ok=True, mode=0o700)
 
     def path(self, pid: str) -> Path:
+        if safe_id(pid, lambda: "") != pid:                # an id is never allowed to become a path
+            raise ValueError("invalid project id")
         return self.folder / f"{pid}{SUFFIX}"
 
     def list(self) -> list[Project]:
         out = []
         for p in self.folder.glob(f"*{SUFFIX}"):
             try:
-                out.append(Project.from_dict(json.loads(p.read_text(encoding="utf-8"))))
+                pr = Project.from_dict(read_json(p))
+                if self.path(pr.id) != p:                  # the file name is the id; skip anything else
+                    continue
+                out.append(pr)
             except (OSError, ValueError, TypeError):
                 continue                    # a damaged file must not hide the others
         return sorted(out, key=lambda x: x.updated, reverse=True)
 
     def load(self, pid: str) -> Project:
-        return Project.from_dict(json.loads(self.path(pid).read_text(encoding="utf-8")))
+        return Project.from_dict(read_json(self.path(pid)))
 
     def save(self, project: Project) -> None:
         project.updated = now()
@@ -98,7 +125,7 @@ class ProjectStore:
 
     def import_file(self, source: Path) -> Project:
         """Import a project file; it gets a new id if one with the same id already exists."""
-        p = Project.from_dict(json.loads(Path(source).read_text(encoding="utf-8")))
+        p = Project.from_dict(read_json(Path(source)))
         if self.path(p.id).exists():
             p.id = uuid.uuid4().hex[:12]
         self.save(p)

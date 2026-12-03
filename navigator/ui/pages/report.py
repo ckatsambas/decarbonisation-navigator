@@ -9,7 +9,6 @@ from pathlib import Path
 
 import numpy as np
 from PySide6.QtCore import QStandardPaths, Qt, QUrl
-from PySide6.QtGui import QDesktopServices
 from PySide6.QtWidgets import QApplication, QFileDialog, QHBoxLayout, QPushButton
 
 from ... import __version__
@@ -22,7 +21,7 @@ from ...report import ReportData, build_pdf, build_xlsx
 from ...report.data import Table
 from ..maps import option_colors
 from ..plans import GROUP_COLOR, letter
-from ..widgets import Panel, ReadMore, TrLabel, amp, label
+from ..widgets import Panel, ReadMore, TrLabel, amp, label, open_link
 from .base import Page
 from .position import Choice
 from .priorities import range_text
@@ -270,7 +269,7 @@ class StepReport(Page):
         b.addWidget(self.xlsx_btn)
         self.status = label("", "Muted", wrap=True)
         self.status.setTextFormat(Qt.TextFormat.RichText)
-        self.status.linkActivated.connect(lambda url: QDesktopServices.openUrl(QUrl(url)))
+        self.status.linkActivated.connect(lambda url: open_link(url, ("file",)))   # only the export folder
         b.addWidget(self.status, 1)
         p.body.addLayout(b)
         p.body.addWidget(ReadMore("rep.more"))

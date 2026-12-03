@@ -7,6 +7,8 @@ form the shortlist that Phase 4 ranks with MCDA under uncertainty (SMAA).
 """
 from __future__ import annotations
 
+import html
+
 from PySide6.QtCore import Qt, QTimer, Signal
 from PySide6.QtGui import QColor
 from PySide6.QtWidgets import (
@@ -30,7 +32,7 @@ from ...i18n import eur_short, num, pct, pick, tr
 from .. import theme
 from ..charts import CashFlowChart
 from ..plans import PlansPanel
-from ..widgets import Flow, Panel, ReadMore, TrLabel, label
+from ..widgets import Flow, Panel, ReadMore, TrLabel, label, open_link
 from .base import Page
 from .position import Choice
 
@@ -144,7 +146,8 @@ class StepOptions(Page):
         self.d_note = ReadMore("opt.d.note", text="")
         dv.addWidget(self.d_note)
         self.d_sources = label("", "Faint", wrap=True)
-        self.d_sources.setOpenExternalLinks(True)
+        self.d_sources.setOpenExternalLinks(False)        # links open only through open_link (https)
+        self.d_sources.linkActivated.connect(open_link)
         self.d_sources.setTextFormat(Qt.TextFormat.RichText)
         dv.addWidget(self.d_sources)
         dv.addStretch(1)
@@ -435,8 +438,9 @@ class StepOptions(Page):
             s = self.lib.sources.get(ref)
             if s is None:
                 continue
-            t = s.title.split(":")[0]
-            links.append(f'<a href="{s.url}">{t}</a>' if s.url else t)
+            t = html.escape(s.title.split(":")[0])
+            url = html.escape(s.url, quote=True) if s.url and s.url.startswith(("https://", "http://")) else ""
+            links.append(f'<a href="{url}">{t}</a>' if url else t)
         self.d_sources.setText(tr("opt.d.sources") + " " + " · ".join(links))
 
     # ------------------------------------------------------------------ language / theme

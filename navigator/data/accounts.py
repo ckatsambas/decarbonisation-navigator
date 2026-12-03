@@ -1,6 +1,7 @@
 """Local accounts (decision 0015): pure Python, no Qt, nothing leaves the computer.
 
-- Passwords and recovery codes are stored only as scrypt hashes (n = 2^14, r = 8, p = 1, 16-byte salt).
+- Passwords and recovery codes are stored only as scrypt hashes (n = 2^17, r = 8, p = 1, 16-byte salt;
+  accounts made with the older n = 2^14 are re-hashed at their next sign-in, decision 0025).
 - A recovery code, shown once at sign-up, is the only way to reset a forgotten password.
 - After five wrong passwords an account is locked for 30 seconds (then 60, 120, …).
 - "Keep me signed in" stores the user's id with an expiry date (30 days) in the same file.
@@ -24,9 +25,12 @@ from datetime import datetime, timedelta
 from pathlib import Path
 
 from .projects import default_dir, now
+from .safety import ID, clean_text
 
 TERMS_VERSION = "1.0"
-SCRYPT = {"n": 2 ** 14, "r": 8, "p": 1, "dklen": 32}
+SCRYPT = {"n": 2 ** 17, "r": 8, "p": 1, "dklen": 32, "maxmem": 256 * 1024 * 1024}     # OWASP 2024
+LEGACY_N = 2 ** 14
+MAX_PASSWORD = 1024                       # a longer secret is refused, so hashing cannot be used to stall the app
 USERNAME = re.compile(r"^[a-z0-9][a-z0-9._-]{2,31}$")
 MIN_PASSWORD = 8
 LOCK_AFTER = 5
@@ -43,8 +47,8 @@ class AccountError(ValueError):
         self.code, self.fmt = code, fmt
 
 
-def _hash(secret: str, salt: bytes) -> str:
-    return hashlib.scrypt(secret.encode("utf-8"), salt=salt, **SCRYPT).hex()
+def _hash(secret: str, salt: bytes, n: int | None = None) -> str:
+    return hashlib.scrypt(secret[:MAX_PASSWORD].encode("utf-8"), salt=salt, **{**SCRYPT, "n": n or SCRYPT["n"]}).hex()
 
 
 def _new_hash(secret: str) -> tuple[str, str]:
@@ -52,8 +56,15 @@ def _new_hash(secret: str) -> tuple[str, str]:
     return salt.hex(), _hash(secret, salt)
 
 
-def _check(secret: str, salt_hex: str, digest: str) -> bool:
-    return hmac.compare_digest(_hash(secret, bytes.fromhex(salt_hex)), digest)
+def _check(secret: str, salt_hex: str, digest: str, n: int | None = None) -> bool:
+    try:
+        salt = bytes.fromhex(salt_hex)
+    except (TypeError, ValueError):
+        salt = b"\0" * 16                                 # a damaged record still costs a full hash, then fails
+    return hmac.compare_digest(_hash(secret, salt, n), digest or "")
+
+
+_DUMMY = (secrets.token_bytes(16).hex(), "")              # unknown user names take as long as wrong passwords
 
 
 def recovery_code() -> str:
@@ -89,6 +100,8 @@ class Account:
     failed: int = 0
     locked_until: str = ""
     lock_level: int = 0
+    kdf_n: int = LEGACY_N                           # scrypt cost of the password hash
+    recovery_n: int = LEGACY_N                      # scrypt cost of the recovery-code hash
 
     @property
     def is_guest(self) -> bool:
@@ -120,15 +133,36 @@ class AccountStore:
         d.setdefault("session", None)
         d.setdefault("setup_done", False)
         d.setdefault("guest", {})
+        if not isinstance(d.get("accounts"), list):
+            d["accounts"] = []
         return d
 
     def _write(self) -> None:
         tmp = self.path.with_suffix(".tmp")
         tmp.write_text(json.dumps(self.data, ensure_ascii=False, indent=2), encoding="utf-8")
+        try:
+            tmp.chmod(0o600)                              # only this user may read the hashes (POSIX)
+        except OSError:
+            pass
         tmp.replace(self.path)
 
     def _accounts(self) -> list[Account]:
-        return [Account(**a) for a in self.data["accounts"]]
+        """Records that are not well formed are skipped, never trusted (an edited file must not crash
+        the app, and an id must never become a path)."""
+        known = set(Account.__dataclass_fields__)
+        out = []
+        for a in self.data["accounts"]:
+            if not isinstance(a, dict) or not isinstance(a.get("id"), str) or not ID.match(a["id"]) \
+                    or not isinstance(a.get("username"), str) or not USERNAME.match(a["username"]):
+                continue
+            try:
+                acc = Account(**{k: v for k, v in a.items() if k in known})
+            except TypeError:
+                continue
+            acc.display_name = clean_text(acc.display_name, 60)
+            acc.prefs = acc.prefs if isinstance(acc.prefs, dict) else {}
+            out.append(acc)
+        return out
 
     def _save(self, acc: Account) -> None:
         rows = [a for a in self.data["accounts"] if a["id"] != acc.id]
@@ -158,8 +192,10 @@ class AccountStore:
         return next((a for a in self._accounts() if a.id == account_id), None)
 
     def projects_dir(self, acc: Account) -> Path:
+        if not acc.is_guest and not ID.match(acc.id):
+            raise ValueError("invalid account id")
         d = self.folder / ("guest" if acc.is_guest else f"users/{acc.id}") / "projects"
-        d.mkdir(parents=True, exist_ok=True)
+        d.mkdir(parents=True, exist_ok=True, mode=0o700)
         return d
 
     # ------------------------------------------------------------------ sign up / in
@@ -173,6 +209,8 @@ class AccountStore:
             raise AccountError("auth.err.taken")
         if len(password) < MIN_PASSWORD:
             raise AccountError("auth.err.short", n=MIN_PASSWORD)
+        if len(password) > MAX_PASSWORD:
+            raise AccountError("auth.err.long", n=MAX_PASSWORD)
         if password != confirm:
             raise AccountError("auth.err.mismatch")
         if not accept_terms:
@@ -181,8 +219,9 @@ class AccountStore:
         salt, digest = _new_hash(password)
         code = recovery_code()
         rsalt, rdigest = _new_hash(code)
-        acc = Account(uuid.uuid4().hex[:12], u, display_name.strip() or u, salt, digest, rsalt, rdigest,
-                      terms_version=TERMS_VERSION, terms_accepted=now(), last_login=now())
+        acc = Account(uuid.uuid4().hex[:12], u, clean_text(display_name, 60) or u, salt, digest, rsalt, rdigest,
+                      terms_version=TERMS_VERSION, terms_accepted=now(), last_login=now(), kdf_n=SCRYPT["n"],
+                      recovery_n=SCRYPT["n"])
         self._save(acc)
         if first:
             self._adopt_legacy(acc)
@@ -192,11 +231,12 @@ class AccountStore:
         at = at or datetime.now().astimezone()
         acc = self.find(username)
         if acc is None:
+            _check(password, *_DUMMY)                     # same cost as a known name: no guessing names by time
             raise AccountError("auth.err.unknown")
         if acc.locked_until and datetime.fromisoformat(acc.locked_until) > at:
             left = int((datetime.fromisoformat(acc.locked_until) - at).total_seconds()) + 1
             raise AccountError("auth.err.locked", s=left)
-        if not _check(password, acc.salt, acc.hash):
+        if not _check(password, acc.salt, acc.hash, acc.kdf_n):
             acc.failed += 1
             if acc.failed >= LOCK_AFTER:
                 seconds = LOCK_SECONDS * 2 ** acc.lock_level
@@ -209,6 +249,9 @@ class AccountStore:
             raise AccountError("auth.err.password", left=LOCK_AFTER - acc.failed)
         acc.failed, acc.lock_level, acc.locked_until = 0, 0, ""
         acc.last_login = now()
+        if acc.kdf_n != SCRYPT["n"]:                     # upgrade the password hash to today's cost
+            acc.salt, acc.hash = _new_hash(password)
+            acc.kdf_n = SCRYPT["n"]                       # the recovery code keeps its own cost (recovery_n)
         self._save(acc)
         return acc
 
@@ -226,31 +269,39 @@ class AccountStore:
         acc = self.find(username)
         if acc is None:
             raise AccountError("auth.err.unknown")
-        if not _check(code.strip().upper(), acc.recovery_salt, acc.recovery_hash):
+        if not _check(code.strip().upper(), acc.recovery_salt, acc.recovery_hash, acc.recovery_n):
             raise AccountError("auth.err.code")
         if len(password) < MIN_PASSWORD:
             raise AccountError("auth.err.short", n=MIN_PASSWORD)
+        if len(password) > MAX_PASSWORD:
+            raise AccountError("auth.err.long", n=MAX_PASSWORD)
         if password != confirm:
             raise AccountError("auth.err.mismatch")
         acc.salt, acc.hash = _new_hash(password)
         new_code = recovery_code()
         acc.recovery_salt, acc.recovery_hash = _new_hash(new_code)
+        acc.kdf_n = acc.recovery_n = SCRYPT["n"]
         acc.failed, acc.lock_level, acc.locked_until = 0, 0, ""
         self._save(acc)
         return acc, new_code
 
     def change_password(self, acc: Account, old: str, password: str, confirm: str) -> None:
-        if not _check(old, acc.salt, acc.hash):
+        if not _check(old, acc.salt, acc.hash, acc.kdf_n):
             raise AccountError("auth.err.password", left=LOCK_AFTER)
         if len(password) < MIN_PASSWORD:
             raise AccountError("auth.err.short", n=MIN_PASSWORD)
+        if len(password) > MAX_PASSWORD:
+            raise AccountError("auth.err.long", n=MAX_PASSWORD)
         if password != confirm:
             raise AccountError("auth.err.mismatch")
         acc.salt, acc.hash = _new_hash(password)
+        acc.kdf_n = SCRYPT["n"]
         self._save(acc)
 
     def delete(self, acc: Account, password: str) -> None:
-        if not _check(password, acc.salt, acc.hash):
+        if not ID.match(acc.id):
+            raise ValueError("invalid account id")
+        if not _check(password, acc.salt, acc.hash, acc.kdf_n):
             raise AccountError("auth.err.password", left=LOCK_AFTER)
         self.data["accounts"] = [a for a in self.data["accounts"] if a["id"] != acc.id]
         if (self.data.get("session") or {}).get("user") == acc.id:
@@ -294,7 +345,11 @@ class AccountStore:
         if not s:
             return None
         at = at or datetime.now().astimezone()
-        if datetime.fromisoformat(s["until"]) < at:
+        try:
+            until = datetime.fromisoformat(str(s.get("until")))
+        except (AttributeError, ValueError):
+            until = at - timedelta(seconds=1)              # a damaged session simply ends
+        if until.tzinfo is None or until < at or until > at + timedelta(days=SESSION_DAYS + 1):
             self.data["session"] = None
             self._write()
             return None

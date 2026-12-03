@@ -138,9 +138,12 @@ class ProjectView(QWidget):
             self.state.set_view(project.view if project.view in ("eu", "ww") else "eu")
             inputs = self.position_step.inputs
             self.state.ship_year = None
-            if project.inputs:
-                inputs.restore(project.inputs, self.state.db)
-            else:
+            try:
+                if project.inputs:
+                    inputs.restore(project.inputs, self.state.db)
+                else:
+                    inputs.reset_example()
+            except Exception:  # noqa: BLE001 - inputs from a damaged file: start from the example
                 inputs.reset_example()
             self.state.ship_year, self.state.standard = inputs.loaded, inputs.standard
             self.state.ship_changed.emit(None)          # refresh buttons without reloading inputs
@@ -151,9 +154,13 @@ class ProjectView(QWidget):
                 self.ship_step.set_mode("standard")
             self.position_step.recompute()
             saved = project.inputs or {}
-            self.options_step.restore(saved.get("options"))
-            self.priorities_step.restore(saved.get("priorities"))
-            self.decision_step.restore(saved.get("decision"))
+            for step, key in ((self.options_step, "options"), (self.priorities_step, "priorities"),
+                              (self.decision_step, "decision")):
+                try:                                      # a damaged part of a project falls back to defaults
+                    part = saved.get(key)
+                    step.restore(part if isinstance(part, dict) else None)
+                except Exception:  # noqa: BLE001 - one bad part must not keep the project closed
+                    step.restore(None)
             self.current = 0
             self.go(min(project.step, project.reached), save=False)
         finally:
@@ -185,7 +192,8 @@ class ProjectView(QWidget):
 
     def rename(self, name: str) -> None:
         if self.project is not None:
-            self.project.name = name.strip()
+            from ..data.safety import clean_text
+            self.project.name = clean_text(name)
             self._dirty()
 
     # ------------------------------------------------------------------ navigation
