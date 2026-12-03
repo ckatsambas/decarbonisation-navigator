@@ -31,3 +31,4 @@ and what follows from it. These notes are the raw material for thesis chapter 6
 | [0023](0023-glacier-wap-stack.md) | Glacier light theme from a photograph of the Earth (ocean, space, cloud, ice, land); WAP questions stack downwards with earlier ones kept in view |
 | [0024](0024-sharp-glass.md) | Sharp and translucent: hairlines, tight radii, glass panels over a dot grid, tinted picks instead of filled blocks, muted panel titles, dotted chart grids |
 | [0025](0025-security.md) | Security hardening: checked and bounded project files, safe ids, cleaned names, no formula or maths injection, allowed-scheme links, xlsx bomb checks, stronger scrypt and safer accounts, least-privilege pinned CI with checksums, bandit and pip-audit |
+| [0026](0026-windows-trust.md) | Windows: folder build without UPX, version resource and icon, own bootloader, automatic signing once a certificate exists; compass-rose icon |

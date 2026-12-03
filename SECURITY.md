@@ -24,11 +24,33 @@ reads and the links it opens. Decision note: [docs/decisions/0025-security.md](d
   the user's files can read the projects. For confidentiality, use the operating system's user
   accounts and disk encryption (BitLocker, FileVault). Encrypting projects with a key derived from the
   password is a possible next step.
-- **The programs are not code-signed.** Windows SmartScreen and macOS Gatekeeper will warn on first
-  start. Verify the download instead (below). Signing needs a paid certificate (Windows) and an Apple
-  Developer account (macOS).
+- **The programs are not code-signed yet.** Windows SmartScreen shows "Windows protected your PC" for
+  any unsigned program that has not built up reputation, and macOS Gatekeeper asks before the first
+  start. Only a code-signing certificate removes this. What the build does meanwhile, and how to turn
+  signing on, is described under *Windows warnings* below.
 - No software is "unbreakable". These defences cover the known ways in for a program of this kind, and
   the checks below keep them in place.
+
+## Windows warnings
+
+Two different things can happen on Windows (decision 0026):
+
+1. **Microsoft Defender flags the program.** This is a false positive common to Python programs
+   packaged as one self-extracting `.exe`. The Windows build avoids its usual causes: it is a folder
+   with a plain executable (nothing unpacks into `%TEMP%` at start), nothing is compressed with UPX,
+   the executable carries a full version resource (product, company, version, description) and an
+   icon, and the release workflow compiles PyInstaller's bootloader from source, so the launcher is not
+   byte-identical to every other PyInstaller program. If Defender still flags a release, submit the
+   file as a false positive at https://www.microsoft.com/wdsi/filesubmission ("Software developer");
+   Microsoft usually clears it within a few days.
+2. **SmartScreen warns ("Windows protected your PC").** This appears for every unsigned download
+   without reputation; choose **More info → Run anyway**. It goes away with a code-signing certificate.
+   The release workflow signs the Windows executable automatically once these repository secrets
+   exist (Settings → Secrets and variables → Actions), using **Azure Trusted Signing** (about US$10 a
+   month, identity validation required): `AZURE_TENANT_ID`, `AZURE_CLIENT_ID`, `AZURE_CLIENT_SECRET`,
+   `SIGNING_ENDPOINT`, `SIGNING_ACCOUNT` and `SIGNING_PROFILE`. Once the project is released under an
+   open-source licence, the free SignPath Foundation programme for open-source projects is an
+   alternative. A conventional OV or EV certificate from a certificate authority works too.
 
 ## Verifying a download
 

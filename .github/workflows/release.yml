@@ -27,6 +27,8 @@ jobs:
       contents: read
     env:
       QT_QPA_PLATFORM: offscreen
+      # Code signing turns on by itself once these repository secrets exist (SECURITY.md, decision 0026)
+      CAN_SIGN: ${{ secrets.AZURE_CLIENT_ID != '' && secrets.SIGNING_ACCOUNT != '' }}
     steps:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
         with:
@@ -39,21 +41,44 @@ jobs:
         run: python -m pip install -e ".[dev]"
       - name: Test
         run: python -m pytest -q
+      - name: Own bootloader (Windows)
+        # Built from source, so the launcher is not byte-identical to every other PyInstaller program
+        # (a frequent cause of false antivirus detections). Falls back to the stock one if it fails.
+        if: runner.os == 'Windows'
+        continue-on-error: true
+        env:
+          PYINSTALLER_COMPILE_BOOTLOADER: "1"
+        run: python -m pip install --force-reinstall --no-deps --no-binary pyinstaller "pyinstaller>=6.10"
       - name: Build
         run: pyinstaller --noconfirm navigator.spec
       - name: Self-test the packaged program (Windows)
         if: runner.os == 'Windows'
         shell: pwsh
         run: |
-          $p = Start-Process -FilePath dist/DecarbonisationNavigator.exe -ArgumentList "--selftest" -Wait -PassThru
+          $p = Start-Process -FilePath dist/DecarbonisationNavigator/DecarbonisationNavigator.exe -ArgumentList "--selftest" -Wait -PassThru
           if ($p.ExitCode -ne 0) { throw "self-test failed with exit code $($p.ExitCode)" }
       - name: Self-test the packaged program (macOS)
         if: runner.os == 'macOS'
         run: '"dist/Decarbonisation Navigator.app/Contents/MacOS/Decarbonisation Navigator" --selftest'
+      - name: Sign (Windows, when a certificate is set up)
+        if: runner.os == 'Windows' && env.CAN_SIGN == 'true'
+        uses: azure/trusted-signing-action@1d365fec12862c4aa68fcac418143d73f0cea293 # v0.5.11
+        with:
+          azure-tenant-id: ${{ secrets.AZURE_TENANT_ID }}
+          azure-client-id: ${{ secrets.AZURE_CLIENT_ID }}
+          azure-client-secret: ${{ secrets.AZURE_CLIENT_SECRET }}
+          endpoint: ${{ secrets.SIGNING_ENDPOINT }}
+          trusted-signing-account-name: ${{ secrets.SIGNING_ACCOUNT }}
+          certificate-profile-name: ${{ secrets.SIGNING_PROFILE }}
+          files-folder: dist/DecarbonisationNavigator
+          files-folder-filter: exe
+          file-digest: SHA256
+          timestamp-rfc3161: http://timestamp.acs.microsoft.com
+          timestamp-digest: SHA256
       - name: Package (Windows)
         if: runner.os == 'Windows'
         shell: pwsh
-        run: Compress-Archive -Path dist/DecarbonisationNavigator.exe -DestinationPath DecarbonisationNavigator-Windows.zip
+        run: Compress-Archive -Path dist/DecarbonisationNavigator -DestinationPath DecarbonisationNavigator-Windows.zip
       - name: Package (macOS)
         if: runner.os == 'macOS'
         run: cd dist && zip -r -y ../DecarbonisationNavigator-macOS.zip "Decarbonisation Navigator.app"

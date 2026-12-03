@@ -9,7 +9,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 
 from PySide6.QtCore import QPointF, QRectF, QSize, Qt, Signal
-from PySide6.QtGui import QColor, QIcon, QPainter, QPainterPath, QPen, QPixmap
+from PySide6.QtGui import QColor, QFont, QIcon, QPainter, QPainterPath, QPen, QPixmap
 from PySide6.QtWidgets import (
     QFrame,
     QHBoxLayout,
@@ -20,6 +20,7 @@ from PySide6.QtWidgets import (
 )
 
 from ..i18n import tr
+from . import theme
 from .widgets import label
 
 ROUTE = "#6FB7B0"          # sea-glass: the planned route
@@ -43,21 +44,57 @@ def ship_path(r: QRectF) -> QPainterPath:
     return p
 
 
+def draw_compass(g: QPainter, size: int) -> None:
+    """The compass rose of the lobby, on ocean blue: the app's icon (decision 0026)."""
+    import math
+    g.setRenderHint(QPainter.RenderHint.Antialiasing)
+    g.setPen(Qt.PenStyle.NoPen)
+    g.setBrush(QColor("#2F3F4B"))                                   # Glacier: ocean
+    g.drawRoundedRect(QRectF(0, 0, size, size), size * 0.22, size * 0.22)
+    small = size < 40
+    cx, cy = size / 2, size * (0.5 if small else 0.54)
+    r = size * (0.34 if small else 0.29)
+    ring = QColor("#A3B5C2")                                        # ice-grey, as on the lobby
+    pen = QPen(ring, max(size / 64 * (1.6 if small else 1.4), 1.0))
+    g.setPen(pen)
+    g.setBrush(Qt.BrushStyle.NoBrush)
+    g.drawEllipse(QPointF(cx, cy), r, r)
+    if not small:
+        g.drawEllipse(QPointF(cx, cy), r * 0.62, r * 0.62)
+    for i in range(16 if not small else 4):
+        a = i * math.pi / (8 if not small else 2)
+        major = small or i % 4 == 0
+        ln = r * (1.2 if major else 1.07)
+        g.drawLine(QPointF(cx + r * math.cos(a), cy + r * math.sin(a)), QPointF(cx + ln * math.cos(a), cy + ln * math.sin(a)))
+    half = r * 0.2
+    g.setPen(Qt.PenStyle.NoPen)
+    north = QPainterPath(QPointF(cx, cy - r * 0.95))
+    north.lineTo(cx - half, cy)
+    north.lineTo(cx + half, cy)
+    north.closeSubpath()
+    g.setBrush(QColor("#C9DCE7"))                                   # ice: the needle north
+    g.drawPath(north)
+    south = QPainterPath(QPointF(cx, cy + r * 0.95))
+    south.lineTo(cx - half, cy)
+    south.lineTo(cx + half, cy)
+    south.closeSubpath()
+    g.setBrush(QColor("#7E93A3"))
+    g.drawPath(south)
+    if size >= 48:
+        g.setPen(QColor("#C9DCE7"))
+        g.setFont(theme.ui_font(size * 0.075, QFont.Weight.DemiBold))
+        g.drawText(QRectF(cx - size * 0.1, cy - r * 1.2 - size * 0.13, size * 0.2, size * 0.11),
+                   Qt.AlignmentFlag.AlignCenter, "N")
+
+
 def app_icon() -> QIcon:
-    """The window and taskbar icon: a ship in side elevation on navy."""
+    """The window and taskbar icon: the lobby's compass rose."""
     icon = QIcon()
-    for size in (16, 24, 32, 48, 64, 128, 256):
+    for size in (16, 24, 32, 48, 64, 128, 256, 512):
         pm = QPixmap(size, size)
         pm.fill(Qt.GlobalColor.transparent)
         g = QPainter(pm)
-        g.setRenderHint(QPainter.RenderHint.Antialiasing)
-        g.setPen(Qt.PenStyle.NoPen)
-        g.setBrush(QColor("#14293D"))
-        g.drawRoundedRect(QRectF(0, 0, size, size), size * 0.22, size * 0.22)
-        g.setBrush(QColor("#EEF2F5"))
-        g.drawPath(ship_path(QRectF(size * 0.12, size * 0.26, size * 0.76, size * 0.42)))
-        g.setPen(QPen(QColor(ROUTE), max(size * 0.05, 1)))
-        g.drawLine(QPointF(size * 0.1, size * 0.74), QPointF(size * 0.9, size * 0.74))     # waterline
+        draw_compass(g, size)
         g.end()
         icon.addPixmap(pm)
     return icon
