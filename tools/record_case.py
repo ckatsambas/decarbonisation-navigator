@@ -23,7 +23,7 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 from PySide6.QtCore import QPoint, QPointF, Qt  # noqa: E402
 from PySide6.QtGui import QColor, QImage, QPainter, QPainterPath, QPen  # noqa: E402
-from PySide6.QtWidgets import QApplication, QWidget  # noqa: E402
+from PySide6.QtWidgets import QApplication, QScrollArea, QWidget  # noqa: E402
 
 app = QApplication([])
 from navigator import i18n  # noqa: E402
@@ -121,7 +121,50 @@ class Recorder:
         p = w.mapTo(self.win, QPoint(int(w.width() / 2 if dx is None else dx), int(w.height() / 2 if dy is None else dy)))
         return QPointF(p)
 
+    @staticmethod
+    def page_of(w: QWidget) -> QScrollArea | None:
+        p = w.parentWidget()
+        while p is not None and not isinstance(p, QScrollArea):
+            p = p.parentWidget()
+        return p
+
+    def show(self, w: QWidget, y_local: float | None = None, where: float = 0.3, sec: float = 0.8) -> None:
+        """Scroll the step smoothly until the control (or a point on it) is in view, as a person would
+        before using it."""
+        page = self.page_of(w)
+        if page is None or page.widget() is None:
+            return
+        bar = page.verticalScrollBar()
+        y = w.mapTo(page.widget(), QPoint(0, int(y_local or 0))).y()
+        h = w.height() if y_local is None else 60
+        top, vh = bar.value(), page.viewport().height()
+        if y >= top + 30 and y + min(h, vh * 0.6) <= top + vh - 30:
+            return
+        target = int(min(max(0, y - vh * where), bar.maximum()))
+        a, start = bar.value(), time.time()
+        while True:
+            t = min(1.0, (time.time() - start) / sec)
+            bar.setValue(int(a + (target - a) * (0.5 - 0.5 * math.cos(math.pi * t))))
+            self.frame()
+            if t >= 1:
+                break
+        self.wait(0.25)
+
+    def drag(self, block, k: str, row: int) -> None:
+        """Pick up a card on a WAP ladder and carry it to another row."""
+        lad = block.ladder
+        rect = lad._rects()[lad.items.index(k)]
+        cx, cy = rect[0] + rect[2] / 2, rect[1] + rect[3] / 2
+        self.show(lad, y_local=min(cy, lad.row_top(row)), where=0.25)
+        self.glide(self.at(lad, cx, cy), 0.55)
+        self.ring = 1.0
+        self.wait(0.2)
+        self.glide(self.at(lad, cx, lad.row_top(row) + lad.ROW_H / 2), 0.6)
+        lad.place(k, row)
+        self.wait(0.8)
+
     def click(self, w: QWidget, action=None, dx=None, dy=None, pause: float = 0.35) -> None:
+        self.show(w)
         self.glide(self.at(w, dx, dy))
         self.wait(0.15)
         self.ring = 1.0
@@ -230,24 +273,36 @@ r.click(pv.next_btn, pause=1.5)
 opt = pv.options_step
 ok = {row.m.key for row in opt.rows if row.ok}
 r.mark("route")
+r.show(opt.route, where=0.2)
+r.wait(1.2)
 for k in ["slow_steaming", "weather_routing", "engine_tuning", "hull_coating", "propulsion_devices", "rotor_sails",
           "air_lubrication", "biofuel_blend", "methanol_dual_fuel"]:
-    if k in ok:
-        r.glide(r.at(opt.route, opt.route.width() * 0.5, opt.route.height() * 0.6), 0.35)
-        opt.set_ticked(k, True)
-        r.ring = 1.0
-        r.wait(0.9)
+    box = opt._boxes.get(k)
+    if k not in ok or box is None:
+        continue
+    for i in range(opt.table.rowCount()):                 # the table may scroll inside itself too
+        if opt.table.cellWidget(i, 0) is box.parentWidget():
+            opt.table.scrollTo(opt.table.model().index(i, 0))
+    r.click(box, pause=0.7)                               # the tick box of that measure's row
+r.wait(0.6)
+r.show(opt.route, where=0.12)                             # back up to see where the route now ends
+r.wait(2.5)
 r.mark("route_end")
 pl = opt.plans
 r.click(pl.run_btn, pause=0.5)
 r.until(lambda: pl.front is not None)
-r.wait(1.0)
+r.show(pl.chart, where=0.2)
+r.wait(1.2)
 for i in range(min(2, len(pl.front.plans))):
+    r.glide(r.at(pl.chart), 0.5)
+    r.ring = 1.0
     pl.pick(len(pl.front.plans) - 1 - i)
+    r.wait(0.8)
     r.click(pl.add_btn, pause=0.8)
 r.click(pl.ad_btn, pause=0.5)
 r.until(lambda: not pl.ad_box.isHidden(), 120)
-r.wait(1.0)
+r.show(pl.ad_box, where=0.2)
+r.wait(1.6)
 r.scroll_through(opt, "3-options")
 
 # 4 · priorities with WAP, the questions stacking downwards
@@ -255,26 +310,24 @@ r.click(pv.next_btn, pause=1.2)
 pri = pv.priorities_step
 r.click(pri.chooser.cards["wap"][0], pause=1.2)
 r.mark("wap")
-fam = pri.levels["families"].wap
 for k, row in (("climate", 1), ("regulation", 3), ("operations", 4), ("technology", 5)):
-    r.glide(r.at(pri.levels["families"]), 0.45)
-    r.ring = 1.0
-    fam.place(k, row)
-    r.wait(0.9)
-r.click(pri.next_btn, pause=1.4)
-r.glide(r.at(pri.levels["money"]), 0.45)
-pri.levels["money"].wap.place("capex", 2)
+    r.drag(pri.levels["families"].wap, k, row)
+r.show(pri.rows[0].donut, where=0.3)                      # the shares of the first question
 r.wait(1.2)
-r.click(pri.next_btn, pause=1.4)
-ops = pri.levels["operations"].wap
+r.click(pri.next_btn, pause=1.0)
+r.drag(pri.levels["money"].wap, "capex", 2)
+r.show(pri.rows[1].donut, where=0.3)
+r.wait(1.0)
+r.click(pri.next_btn, pause=1.0)
 for k, row in (("availability", 1), ("offhire", 3), ("cargo", 4)):
-    r.glide(r.at(pri.levels["operations"]), 0.45)
-    r.ring = 1.0
-    ops.place(k, row)
-    r.wait(0.9)
-r.click(pri.next_btn, pause=1.6)
+    r.drag(pri.levels["operations"].wap, k, row)
+r.show(pri.rows[2].donut, where=0.3)
+r.wait(1.0)
+r.click(pri.next_btn, pause=1.0)
+r.show(pri.result_panel, where=0.15)
+r.wait(1.6)
 r.mark("wap_end")
-r.click(pri.details_btn, pause=1.0)
+r.click(pri.details_btn, pause=1.2)
 r.scroll_through(pri, "4-priorities")
 
 # 5 · decision and SMAA
@@ -286,9 +339,7 @@ r.until(lambda: dec.smaa is not None)
 r.wait(1.6)
 r.scroll_through(dec, "5a-decision-radar")
 for i in (1, 2):
-    bar = dec.verticalScrollBar()
-    bar.setValue(max(0, dec.views.y() - 120))
-    r.wait(0.4)
+    r.show(dec.views, where=0.12)
     r.click(dec.views.buttons[i], pause=2.0)
 r.scroll_through(dec, "5b-decision-3d")
 
@@ -310,9 +361,9 @@ r.click(w.back_btn, pause=2.0)
 r.close()
 print("video", video, round(r.now(), 1), "s")
 
-# GIFs of the moving parts, cut from the video
+# GIFs of the moving parts, cut from the video (NAVIGATOR_NO_GIFS=1 keeps earlier ones)
 marks = dict(r.marks)
-for name in ("ship", "flow", "route", "wap", "map", "settings"):
+for name in () if os.environ.get("NAVIGATOR_NO_GIFS") else ("ship", "flow", "route", "wap", "map", "settings"):
     a, b = marks[name], marks[f"{name}_end"]
     gif = OUT / f"{name}.gif"
     subprocess.run(["ffmpeg", "-loglevel", "error", "-y", "-ss", f"{a:.2f}", "-t", f"{min(b - a, 12):.2f}", "-i", str(video),
