@@ -1,0 +1,58 @@
+name: Source watch
+
+# Weekly check of the pages behind the rule files (decision 0027-7). Opens an issue when a page's text
+# changes; it never edits the repository. The application itself stays offline.
+
+on:
+  schedule:
+    - cron: "17 5 * * 1"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  issues: write
+
+concurrency:
+  group: source-watch
+  cancel-in-progress: false
+
+jobs:
+  watch:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6
+        with:
+          python-version: "3.12"
+      - name: Previous state
+        uses: actions/cache/restore@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
+        with:
+          path: .source-state.json
+          key: source-state-${{ github.run_id }}
+          restore-keys: source-state-
+      - name: Check the sources
+        run: python -I tools/watch_sources.py .source-state.json issues
+      - name: Open issues
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          shopt -s nullglob
+          for f in issues/*.md; do
+            title="$(head -n 1 "$f")"
+            if gh issue list --state open --label source-watch --search "in:title \"$title\"" --json title --jq '.[].title' | grep -Fxq "$title"; then
+              echo "already open: $title"
+              continue
+            fi
+            tail -n +2 "$f" > body.md
+            gh label create source-watch --color BFD4F2 --description "Rule source changed" 2>/dev/null || true
+            gh issue create --title "$title" --body-file body.md --label source-watch
+          done
+      - name: Save state
+        if: always() && hashFiles('.source-state.json') != ''
+        uses: actions/cache/save@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
+        with:
+          path: .source-state.json
+          key: source-state-${{ github.run_id }}

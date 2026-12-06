@@ -1,0 +1,10 @@
+{
+  "note": "Pages checked every week by tools/watch_sources.py in addition to the sources of the rule files. Official pages only.",
+  "pages": [
+    {"title": "IMO: work to cut GHG emissions from ships (timeline, latest developments)", "url": "https://www.imo.org/en/MediaCentre/HotTopics/Pages/Cutting-GHG-emissions.aspx"},
+    {"title": "IMO: the IMO Net-Zero Framework, FAQs", "url": "https://www.imo.org/en/mediacentre/hottopics/pages/faqs-the-imo-net-zero-framework.aspx"},
+    {"title": "EUR-Lex: Regulation (EU) 2023/1805, FuelEU Maritime", "url": "https://eur-lex.europa.eu/eli/reg/2023/1805/oj"},
+    {"title": "European Commission: FuelEU Maritime (implementing acts and guidance)", "url": "https://transport.ec.europa.eu/transport-modes/maritime/decarbonising-maritime-transport-fueleu-maritime_en"},
+    {"title": "EMSA: FuelEU Maritime regulation", "url": "https://www.emsa.europa.eu/reducing-emissions/fuel-eu-maritime-regulation.html"}
+  ]
+}
