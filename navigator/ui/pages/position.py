@@ -2,16 +2,18 @@
 from __future__ import annotations
 
 import math
+from dataclasses import replace
 
 from PySide6.QtCore import Qt, Signal
 from PySide6.QtWidgets import QButtonGroup, QHBoxLayout, QPushButton, QSizePolicy, QVBoxLayout, QWidget
 
-from ...engine.compliance import BASELINES, YEARS, Rules, evaluate
+from ...engine.compliance import BASELINES, YEARS, Rules, evaluate, for_level
 from ...i18n import eur_short, num, pct, tr
 from .. import anim, theme
 from ..charts import StackedBarChart, Switchable
 from ..donut import Donut3D
 from ..nodes import NodeFlow
+from ..scenarios import ScenarioFan
 from ..widgets import Flow, Fold, Panel, ReadMore, TrLabel, amp, label
 from .base import Page
 from .regulation import Inputs, Results, spin
@@ -110,6 +112,17 @@ class StepPosition(Page):
         sc.column(TrLabel("pos.nzf", "SectionTitle"), self.nzf, ReadMore("in.nzf.more"))
         sc.column(TrLabel("pos.baseline", "SectionTitle"), self.base, self.base_more)
         self.lay.addWidget(sc)
+
+        # --- the cost of doing nothing in every IMO scenario; a click shows that scenario below (0027-4)
+        self.fan_panel = Panel("pos.fan")
+        self.fan_sentence = label("", "Muted", wrap=True)
+        self.fan_panel.body.addWidget(self.fan_sentence)
+        self.fan = ScenarioFan()
+        self.fan.picked.connect(lambda v: (self.fan.set_selected(v), self.nzf.set_value(v), self.inputs.nzf.select(v)))
+        self.fan_panel.body.addWidget(self.fan)
+        self.fan_panel.body.addWidget(ReadMore("pos.fan.more"))
+        self.lay.addWidget(self.fan_panel)
+        self.by_scenario: dict[str, list] = {}
 
         # --- the flow: emissions → cost under each regulation → total → milestones (decision 0021)
         self.flow_panel = Panel("map.flow.exposure")
@@ -228,7 +241,9 @@ class StepPosition(Page):
     def recompute(self) -> None:
         self.inputs.ww.setVisible(self.view == "ww")
         prof = self.inputs.profile()
-        self.results = evaluate(prof, self.inputs.scenario(self.view), YEARS, self.rules)
+        scen = self.scenario()
+        self.by_scenario = {s: evaluate(prof, replace(scen, nzf=s), YEARS, self.rules) for s in self.rules.nzf.ids}
+        self.results = self.by_scenario[self.rules.nzf.resolve(scen.nzf)]
         self.out.display(self.results, self.view, prof.eu_share)
         self._sync_controls()
         r = {x.year: x for x in self.results}
@@ -265,9 +280,34 @@ class StepPosition(Page):
         self.donut.set_data([(n, v, c, eur_short(v)) for n, v, c in parts if v > 0],
                             tr("pos.donut.caption", a=years[0], b=years[-1], total=eur_short(sum(v for _n, v, _c in parts))),
                             tr("pos.donut.empty"))
+        self.draw_fan()
         from ..projectmap import exposure_graph
         self.flow.set_graph(exposure_graph(self))
         self.computed.emit()
+
+    def price_level(self) -> str:
+        cur = {y: s.value() for y, s in self.inputs.prices.items()}
+        return next((k for k, p in PRICE_PATHS.items() if p == cur), "central")
+
+    def scenario(self):
+        """Step 2's scenario; the single-tier NZF price follows the price level unless set in the details."""
+        return for_level(self.inputs.scenario(self.view), self.price_level(), self.rules)
+
+    def draw_fan(self) -> None:
+        if not self.by_scenario:
+            return
+        nz = self.rules.nzf
+        years = [x.year for x in self.results]
+        totals = {s: sum(x.total_eur for x in res) for s, res in self.by_scenario.items()}
+        series = [(s, tr(f"nzf.short.{s}"), [x.total_eur for x in res],
+                   tr("pos.fan.total", total=eur_short(totals[s]), a=years[0], b=years[-1]))
+                  for s, res in self.by_scenario.items()]
+        chosen = nz.resolve(self.inputs.nzf.currentData() or nz.ids[0])
+        self.fan.set_data(years, series, chosen)
+        lo, hi = min(totals, key=totals.get), max(totals, key=totals.get)
+        self.fan_sentence.setText(tr("pos.fan.sentence", lo=eur_short(totals[lo]), lo_name=tr(f"nzf.short.{lo}"),
+                                     hi=eur_short(totals[hi]), hi_name=tr(f"nzf.short.{hi}"),
+                                     name=tr(f"nzf.short.{chosen}")))
 
     @staticmethod
     def count_to(big: BigNumber, value: float) -> None:

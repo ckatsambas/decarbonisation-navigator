@@ -27,6 +27,7 @@ from PySide6.QtWidgets import (
 
 from ...engine.mcda import criteria as C
 from ...engine.mcda import ranking as RK
+from ...engine.mcda import robust as RB
 from ...engine.mcda import smaa as S
 from ...engine.regulation.imo_nzf import SCENARIOS as SCENARIOS_
 from ...i18n import eur_short, num, pct, tr
@@ -35,6 +36,7 @@ from ..charts import Switchable
 from ..fan import FanChart
 from ..maps import PriorityMap, RankBubbles, family_colors, option_colors
 from ..radar import ProfileRadar, WeightRadar
+from ..scenarios import ScenarioGrid
 from ..surface3d import Surface3D
 from ..widgets import Flow, Panel, ReadMore, TrLabel, amp, label
 from .base import Page
@@ -171,6 +173,24 @@ class StepDecision(Page):
         rp.body.addWidget(self.agree)
         rp.body.addWidget(ReadMore("dec.methods.more"))
         self.lay.addWidget(rp)
+
+        # under each IMO scenario: ranking, and regret as the second view (decision 0027-5)
+        scp = Panel("dec.scen")
+        self.scen_lede = label("", "Muted", wrap=True)
+        scp.body.addWidget(self.scen_lede)
+        self.scen_rank = ScenarioGrid()
+        self.scen_regret = ScenarioGrid()
+        self.scen_views = Switchable([("▦", tr("view.scen.rank"), self.scen_rank),
+                                      ("△", tr("view.scen.regret"), self.scen_regret)],
+                                     on_change=lambda _i: self._scen_texts())
+        scp.body.addWidget(self.scen_views)
+        self.scen_sentence = label("", "Sentence", wrap=True)
+        scp.body.addWidget(self.scen_sentence)
+        self.scen_more = ReadMore("dec.scen.rank.more")
+        scp.body.addWidget(self.scen_more)
+        self.lay.addWidget(scp)
+        self.scen: RB.ScenarioTable | None = None
+        self.scen_ranks: np.ndarray | None = None
 
         pp = Panel("dec.profiles")
         pp.body.addWidget(TrLabel("dec.profiles.lede", "Muted", wrap=True))
@@ -358,10 +378,61 @@ class StepDecision(Page):
         all_same = all(self.rankings[m].rank[order[0]] == 1 for m in RK.METHODS)
         self.agree.setText(tr("dec.agree", rho=num(rho, 2)))
         self.draw_map()
+        self.draw_scenarios(x, w, order)
         best = self.name(self.alts[order[0]].key)
         self.sentence.setText(tr("dec.sentence.all" if all_same else "dec.sentence.some", best=best,
                                  n=sum(int(self.rankings[m].rank[order[0]] == 1) for m in RK.METHODS)))
         self.changed.emit()
+
+    def draw_scenarios(self, x: np.ndarray, w: np.ndarray, order) -> None:
+        """Each option under each IMO scenario at the most likely values: its rank, and its regret.
+        Rows follow the overall consensus order."""
+        opt = self.options
+        alternatives = {a.key: a.measures for a in self.alts if a.key != C.DO_NOTHING}
+        sim = S.Simulator(opt.model, alternatives, opt.scenario(), opt.mcda_settings(), opt.rules,
+                          install=opt.install_years())
+        t = RB.scenario_npv(sim)
+        order = list(order)
+        idx = [t.keys.index(self.alts[i].key) for i in order]
+        self.scen = RB.ScenarioTable([self.alts[i].key for i in order], t.scenarios, t.npv[idx])
+        self.scen_ranks = RB.rank_by_scenario(x[order], w, self.scen.npv)
+        self._scen_texts()
+
+    def _scen_texts(self) -> None:
+        t = self.scen
+        if t is None or not hasattr(self, "scen_views"):
+            return
+        names = [self.name(k) for k in t.keys]
+        cols = [tr(f"nzf.short.{s}") for s in t.scenarios]
+        p = self.odds_now()
+        ranks, reg = self.scen_ranks, t.regret
+        firsts = [(ranks[:, s] == 1).nonzero()[0] for s in range(len(cols))]
+        wins = np.array([sum(int(i in f) for f in firsts) for i in range(len(names))])
+        npv_tip = [[tr("dec.scen.tip", option=names[i], scenario=cols[s], npv=eur_short(t.npv[i, s]),
+                       rank=num(int(ranks[i, s])), regret=eur_short(reg[i, s])) for s in range(len(cols))]
+                   for i in range(len(names))]
+        top = int(np.argmax(wins))
+        self.scen_rank.set_data(names, cols, ranks, [[num(int(v)) for v in row] for row in ranks], npv_tip,
+                                strong_high=False, mark_row=top,
+                                side=[tr("dec.scen.firsts", n=num(int(n)), total=num(len(cols))) for n in wins],
+                                side_title=tr("dec.scen.first_in"))
+        exp = t.expected_regret(p)
+        mm = t.minimax
+        self.scen_regret.set_data(names, cols, reg, [[eur_short(v) if v > 0 else "0" for v in row] for row in reg],
+                                  npv_tip, strong_high=True, mark_row=mm,
+                                  side=[eur_short(v) for v in exp], side_title=tr("dec.scen.expected"))
+        view = self.scen_views.index()
+        self.scen_lede.setText(tr("dec.scen.rank.lede" if view == 0 else "dec.scen.regret.lede"))
+        self.scen_more.set_key("dec.scen.rank.more" if view == 0 else "dec.scen.regret.more")
+        rank_s = tr("dec.scen.rank.sentence", option=names[top], n=num(int(wins[top])), total=num(len(cols)))
+        best_exp = int(np.argmin(exp))
+        key = "dec.scen.regret.same" if best_exp == mm else "dec.scen.regret.differ"
+        if t.worst_regret[mm] <= 0:
+            key = "dec.scen.regret.dominant"
+        regret_s = tr(key, option=names[mm], worst=eur_short(t.worst_regret[mm]),
+                      exp_option=names[best_exp], exp=eur_short(exp[best_exp]))
+        self.scen_sentences = (rank_s, regret_s)
+        self.scen_sentence.setText(rank_s if view == 0 else regret_s)
 
     def draw_profiles(self, order) -> None:
         """Each option's normalised performance (best of the shortlist on the rim), in ranking order."""
@@ -465,6 +536,8 @@ class StepDecision(Page):
         self.odds_more.set_key("dec.odds.more", events="\n".join(rows))
 
     def _stale(self) -> None:
+        if getattr(self, "scen", None) is not None:
+            self._scen_texts()                          # expected regret follows the probabilities
         self.status.setText(tr("dec.smaa.stale") if self.smaa is not None else tr("dec.smaa.ready"))
 
     def run_smaa(self) -> None:

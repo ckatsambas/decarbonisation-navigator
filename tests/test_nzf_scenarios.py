@@ -175,3 +175,25 @@ def test_project_rule_versions_are_checked():
     p = Project.from_dict({"rules": {"imo_nzf": "2026-12-mepc85", "../x": "a", "fuels": "<b>", "cii": 3}})
     assert p.rules == {"imo_nzf": "2026-12-mepc85"} and p.rules_kept is False
     assert Project.from_dict(json.loads(Project(rules={"imo_nzf": "v"}, rules_kept=True).to_json())).rules_kept
+
+
+def test_regret_and_ranking_by_scenario(sim):
+    from navigator.engine.mcda import robust as RB
+    s, lib, model, sc, st = sim
+    t = RB.scenario_npv(s)
+    assert t.keys[-1] == C.DO_NOTHING and t.npv.shape == (4, 5) and (t.npv[-1] == 0).all()
+    k = t.keys.index("hull_coating")
+    sc2 = replace(sc, nzf="none")
+    scalar = EC.appraise(model, [lib["hull_coating"]], sc2, st.start, 0.5, st.prices, 0.08, end=st.end, rules=RULES).npv
+    assert t.npv[k, SCENARIOS.index("none")] == pytest.approx(scalar, rel=1e-9, abs=1.0)
+    reg = t.regret
+    assert (reg >= 0).all() and (reg.min(axis=0) == 0).all()
+    assert t.minimax == int(np.argmin(reg.max(axis=1)))
+    assert t.expected_regret({"none": 1}) == pytest.approx(reg[:, SCENARIOS.index("none")])
+    assert t.expected_regret({}) == pytest.approx(reg.mean(axis=1))
+    # textbook example: minimax regret picks the hedge that is never best
+    hedge = RB.ScenarioTable(["a", "b", "c"], ("x", "y"), np.array([[10.0, 0.0], [0.0, 10.0], [7.0, 7.0]]))
+    assert hedge.minimax == 2 and list(hedge.best_in()) == [0, 1]
+    x = np.array([[a_npv, 0, 0, 9, 0, 0, 5, 5, 0] for a_npv in (1.0, 2.0)])
+    ranks = RB.rank_by_scenario(x, np.full(len(C.KEYS), 1 / len(C.KEYS)), np.array([[5.0, 0.0], [0.0, 5.0]]))
+    assert ranks.tolist() == [[1, 2], [2, 1]]

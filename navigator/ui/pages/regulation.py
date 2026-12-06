@@ -229,6 +229,9 @@ class Inputs(QWidget):
         self._row(f, "in.nzf", self.nzf)
         self.baseline = TrCombo([(f"base.{b}", b) for b in BASELINES])
         self._row(f, "in.baseline", self.baseline)
+        self.nzf_price = spin(0, 1_000, step=10)            # 0 = follows the price level (decision 0027-1)
+        self.nzf_price.setSpecialValueText(tr("in.nzf_price.auto"))
+        self._row(f, "in.nzf_price", self.nzf_price)
         sc.body.addWidget(TrLabel("ets.price_hint", "Faint", wrap=True))
         sc.body.addWidget(ReadMore("in.nzf.more"))
         v.addWidget(sc)
@@ -240,7 +243,7 @@ class Inputs(QWidget):
         self._timer.timeout.connect(self.changed.emit)
         for s in [self.ch4, self.n2o, *self.scope.values()]:
             s.valueChanged.connect(self._emissions_edited)
-        for s in [self.distance, self.share1, *self.prices.values()]:
+        for s in [self.distance, self.share1, self.nzf_price, *self.prices.values()]:
             s.valueChanged.connect(self._poke)
         self.capacity.valueChanged.connect(self._capacity_edited)
         self.eu_share.valueChanged.connect(self._share_edited)
@@ -361,7 +364,8 @@ class Inputs(QWidget):
 
     def scenario(self, view: str) -> Scenario:
         return Scenario(eua=YearSeries({y: s.value() for y, s in self.prices.items()}),
-                        nzf=self.nzf.currentData(), view=view, baseline=self.baseline.currentData())
+                        nzf=self.nzf.currentData(), view=view, baseline=self.baseline.currentData(),
+                        nzf_price_usd=self.nzf_price.value() or None)
 
     # ------------------------------------------------------------------ from EU MRV
     def _fill(self, vals: dict, category, ice, fuel_mix: F.FuelMix, cii_type, domestic: bool) -> None:
@@ -462,7 +466,7 @@ class Inputs(QWidget):
                                  ratio=num(fr, 2) if fr else "–")
 
     # ------------------------------------------------------------------ save / restore
-    SPINS = ("gt", "capacity", "distance", "ch4", "n2o", "share1", "eu_share")
+    SPINS = ("gt", "capacity", "distance", "ch4", "n2o", "share1", "eu_share", "nzf_price")
     COMBOS = ("category", "ice", "cii_type", "fuel1", "fuel2", "nzf", "baseline")
 
     def snapshot(self) -> dict:
@@ -522,6 +526,7 @@ class Inputs(QWidget):
     # ------------------------------------------------------------------ language
     def retranslate(self) -> None:
         self.reset_btn.setText(amp(tr("ets.reset")))
+        self.nzf_price.setSpecialValueText(tr("in.nzf_price.auto"))
         self.domestic.setText(tr("in.domestic"))
         for c in (self.category, self.ice, self.cii_type, self.fuel1, self.fuel2, self.nzf):
             c.retranslate()

@@ -328,6 +328,11 @@ def _position(doc: Doc) -> None:
     y -= 0.44
     if p.get("table"):
         fig, y = table(doc, fig, y, p["table"], size=7.5)
+    if p.get("by_scenario"):
+        t = p["by_scenario"]
+        fig, y = heading(doc, fig, y - 0.012, t.title, room=0.05 + 0.025 * len(t.rows))
+        fig, y = text_block(doc, fig, y, [t.note], size=8.5) if t.note else (fig, y)
+        fig, y = table(doc, fig, y, t, size=7.5, col_widths=[0.34, 0.22, 0.22, 0.22])
     doc.save(fig)
 
 
@@ -432,6 +437,14 @@ def _decision(doc: Doc) -> None:
     ncol = len(d.ranking.header)
     fig, y = table(doc, fig, y - 0.005, d.ranking, size=7.2,
                    col_widths=[0.31] + [(1 - 0.31 - 0.14) / (ncol - 2)] * (ncol - 2) + [0.14])
+    sc = d.scenarios
+    if sc.get("regret"):
+        t = sc["regret"]
+        n = len(t.header)
+        fig, y = heading(doc, fig, y - 0.012, t.title, room=0.08 + 0.025 * len(t.rows))
+        fig, y = text_block(doc, fig, y, [x for x in t.note.split("\n") if x], size=8.5)
+        first = 0.26
+        fig, y = table(doc, fig, y - 0.004, t, size=6.8, col_widths=[first] + [(1 - first) / (n - 1)] * (n - 1))
     s = d.smaa
     if s:
         names = s["names"][:SMAA_MAX]                      # sorted by expected rank

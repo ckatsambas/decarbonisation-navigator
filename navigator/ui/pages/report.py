@@ -95,6 +95,14 @@ def _collect(pv, lang: str) -> ReportData:
                                                                    max(x.nzf.cost_eur, 0), x.total_eur] for x in res], fm)
         summary.append(tr("rep.sum.position", ship=ship, total=eur_short(total), y0=years[0], y1=years[-1],
                           c2030=eur_short(r[2030].total_eur) if 2030 in r else "–"))
+        if pos.by_scenario:
+            rows_sc = []
+            for s, rs in pos.by_scenario.items():
+                rr = {x.year: x for x in rs}
+                rows_sc.append([tr(f"nzf.short.{s}"), sum(x.total_eur for x in rs),
+                                rr[2030].total_eur if 2030 in rr else "–", rr[2035].total_eur if 2035 in rr else "–"])
+            position["by_scenario"] = Table(tr("rep.fan"), [tr("rep.col.scenario"), tr("rep.col.total"), "2030", "2035"],
+                                            rows_sc, ["text", "eur", "eur", "eur"], _fan_note(pos))
     # ---- measures
     measures = None
     rows = [x for x in opt.rows if x.ok and x.app]
@@ -168,6 +176,7 @@ def _collect(pv, lang: str) -> ReportData:
     # ---- ranking and SMAA
     ranking = None
     smaa: dict = {}
+    scenarios: dict = {}
     if len(dec.alts) >= 2 and hasattr(dec, "rankings"):
         mean, cons, _corr = RK.consensus(dec.rankings)
         order = np.argsort(cons, kind="stable")
@@ -178,6 +187,17 @@ def _collect(pv, lang: str) -> ReportData:
                         ["text", "int", "int", "int", "int", "int", "eur"],
                         "\n".join(t for t in (dec.sentence.text(), dec.agree.text()) if t))
         summary.append(dec.sentence.text())
+        t = dec.scen
+        if t is not None:
+            exp = t.expected_regret(dec.odds_now())
+            head = [tr("col.option"), *[tr(f"nzf.short.{s}") for s in t.scenarios], tr("rep.col.worst_regret"),
+                    tr("rep.col.exp_regret")]
+            scen_rows = [[dec.name(k), *[float(v) for v in t.npv[i]], float(t.worst_regret[i]), float(exp[i])]
+                         for i, k in enumerate(t.keys)]
+            sents = getattr(dec, "scen_sentences", ("", ""))
+            scenarios = {"regret": Table(tr("rep.scenarios"), head, scen_rows,
+                                         ["text", *["eur"] * (len(head) - 1)], "\n".join(x for x in sents if x))}
+            summary.append(sents[1])
         res = dec.smaa
         if res is not None:
             o2 = np.argsort(res.expected_rank(), kind="stable")
@@ -222,7 +242,14 @@ def _collect(pv, lang: str) -> ReportData:
     summary.append(tr("rep.sum.caveats", n=len(rows_as)))
     return ReportData(lang, tr("rep.title"), f"{ship}{' · ' + kind if kind else ''}", dt.date.today().isoformat(),
                       __version__, labels, [s for s in summary if s], settings, position, measures, plans, weights,
-                      ranking, smaa, assumptions, sources)
+                      ranking, smaa, assumptions, sources, scenarios=scenarios)
+
+
+def _fan_note(pos) -> str:
+    totals = {s: sum(x.total_eur for x in rs) for s, rs in pos.by_scenario.items()}
+    lo, hi = min(totals, key=totals.get), max(totals, key=totals.get)
+    return tr("rep.fan.note", lo=eur_short(totals[lo]), lo_name=tr(f"nzf.short.{lo}"),
+              hi=eur_short(totals[hi]), hi_name=tr(f"nzf.short.{hi}"))
 
 
 def value_text(v, lang: str) -> str:

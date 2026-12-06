@@ -32,3 +32,4 @@ class ReportData:
     assumptions: Table | None = None
     sources: list[tuple[str, str, str]] = field(default_factory=list)   # title, url, checked
     tables: list[Table] = field(default_factory=list)  # extra tables for the workbook
+    scenarios: dict = field(default_factory=dict)      # IMO scenarios: rank and regret tables, sentences

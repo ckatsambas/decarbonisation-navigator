@@ -78,9 +78,11 @@ def build_xlsx(data: ReportData, path: str | Path) -> Path:
         r += 1
     ws.column_dimensions["A"].width = 48
     ws.column_dimensions["B"].width = 40
-    tables = [t for t in (data.position.get("table_full"), data.measures, data.plans.get("table"),
+    tables = [t for t in (data.position.get("table_full"), data.position.get("by_scenario"), data.measures,
+                          data.plans.get("table"),
                           data.plans.get("adaptive", {}).get("table") if data.plans.get("adaptive") else None,
-                          data.weights.get("table"), data.ranking, data.smaa.get("table"), data.assumptions)
+                          data.weights.get("table"), data.ranking, data.scenarios.get("regret"),
+                          data.smaa.get("table"), data.assumptions)
               if t is not None] + list(data.tables)
     for t in tables:
         _write(wb.create_sheet(_sheet_name(t.title, used)), t)

@@ -479,3 +479,49 @@ def test_decision_odds_modes(win):
     assert dec.odds_now()["none"] == 0 and sum(dec.odds_now().values()) == pytest.approx(1)
     assert odds_for("own", "x", {s: 0 for s in ids}, ids) == {s: 1.0 for s in ids}
     assert dec.snapshot()["odds"] == "own" and dec.snapshot()["odds_own"]["none"] == 0
+
+
+def test_scenario_fan_and_regret_view(win, tmp_path):
+    from PySide6.QtCore import QPointF
+
+    from navigator.ui.pages.report import collect
+    pv = start_with_ship(win)
+    pv.next_btn.click()
+    pos = pv.position_step
+    assert set(pos.by_scenario) == set(pos.rules.nzf.ids)
+    totals = {s: sum(x.total_eur for x in r) for s, r in pos.by_scenario.items()}
+    assert totals["none"] < totals["as_drafted"] and pos.fan.selected == pos.inputs.nzf.currentData()
+    pos.fan.picked.emit("single_tier")                            # a click on a line shows that scenario
+    pos.recompute()
+    assert pos.inputs.nzf.currentData() == "single_tier" and pos.fan.selected == "single_tier"
+    assert sum(x.total_eur for x in pos.results) == pytest.approx(totals["single_tier"])
+    pos.resize(1400, 900)
+    pos.fan.resize(1200, 300)
+    row, sid = pos.fan._rows[0] if pos.fan._rows else (None, None)
+    if row is not None:
+        assert pos.fan._nearest(QPointF(row.center())) == sid
+    high = pos.price_level()
+    pos._pick_price("high")
+    assert pos.scenario().nzf_price_usd == 380 and high == "central"
+    pos.inputs.nzf_price.setValue(222)
+    assert pos.scenario().nzf_price_usd == 222
+    pv.next_btn.click()
+    opt = pv.options_step
+    for key in ("hull_coating", "rotor_sails", "biofuel_b100"):
+        opt.set_ticked(key, True)
+    pv.next_btn.click()
+    pv.priorities_step.chooser.cards["bwm"][0].click()
+    pv.next_btn.click()
+    dec = pv.decision_step
+    t = dec.scen
+    assert t is not None and t.npv.shape == (4, len(pos.rules.nzf.ids))
+    assert t.keys[0] == dec.best_key or dec.scen_ranks.shape == t.npv.shape
+    dec.scen_views.set_index(1)
+    assert dec.scen_sentence.text() == dec.scen_sentences[1] and dec.scen_sentences[1] != dec.scen_sentences[0]
+    data = collect(pv, "en")
+    assert data.scenarios["regret"].rows and data.position["by_scenario"].rows
+    assert len(data.scenarios["regret"].header) == len(pos.rules.nzf.ids) + 3
+    from navigator.report.pdf import build_pdf
+    from navigator.report.xlsx import build_xlsx
+    assert build_pdf(data, tmp_path / "r.pdf").stat().st_size > 10_000
+    assert build_xlsx(data, tmp_path / "r.xlsx").exists()
