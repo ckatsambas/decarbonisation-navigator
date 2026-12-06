@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import json
 import os
+import re
 import uuid
 from dataclasses import asdict, dataclass, field
 from datetime import datetime
@@ -40,6 +41,8 @@ class Project:
     summary: dict = field(default_factory=dict)   # figures shown on the lobby card
     format: int = FORMAT
     app_version: str = __version__
+    rules: dict = field(default_factory=dict)      # rule file versions it was computed with (0027-6)
+    rules_kept: bool = False                       # the user chose to keep older rules
 
     def to_json(self) -> str:
         return json.dumps(asdict(self), ensure_ascii=False, indent=2)
@@ -68,7 +71,23 @@ class Project:
                    inputs=d.get("inputs") if isinstance(d.get("inputs"), dict) else {},
                    summary=d.get("summary") if isinstance(d.get("summary"), dict) else {},
                    format=as_int(d.get("format"), 0, 1000, FORMAT),
-                   app_version=clean_text(d.get("app_version"), 20))
+                   app_version=clean_text(d.get("app_version"), 20),
+                   rules=_rules_of(d),
+                   rules_kept=d.get("rules_kept") is True)
+
+
+LEGACY_RULES = {"imo_nzf": "2025-04-mepc83"}     # projects saved before rule versions were recorded
+RULE_NAME = re.compile(r"[a-z_]{1,30}")
+RULE_TAG = re.compile(r"[0-9a-z-]{1,40}")
+
+
+def _rules_of(d: dict) -> dict:
+    """Rule versions from a project file: short lowercase names and tags only."""
+    raw = d.get("rules")
+    if not isinstance(raw, dict):
+        return dict(LEGACY_RULES) if d.get("inputs") else {}
+    return {k: v for k, v in list(raw.items())[:20]
+            if isinstance(k, str) and isinstance(v, str) and RULE_NAME.fullmatch(k) and RULE_TAG.fullmatch(v)}
 
 
 def default_dir() -> Path:

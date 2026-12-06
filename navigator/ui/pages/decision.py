@@ -12,10 +12,13 @@ from PySide6.QtGui import QColor
 from PySide6.QtWidgets import (
     QAbstractItemView,
     QComboBox,
+    QGridLayout,
     QHBoxLayout,
     QHeaderView,
+    QLabel,
     QProgressBar,
     QPushButton,
+    QSpinBox,
     QTableWidget,
     QTableWidgetItem,
     QVBoxLayout,
@@ -38,9 +41,7 @@ from .base import Page
 from .position import Choice
 
 DRAWS = ("2000", "10000", "20000")
-ODDS = {"equal": {s: 1 for s in SCENARIOS_},
-        "adopt": {"as_drafted": 0.3, "single_tier": 0.3, "fuel_standard": 0.1, "later_softer": 0.2, "none": 0.1},
-        "reject": {"as_drafted": 0.1, "single_tier": 0.1, "fuel_standard": 0.1, "later_softer": 0.2, "none": 0.5}}
+ODDS = ("equal", "one", "own")          # IMO NZF probability modes (decision 0027-2)
 AXES = {"money-climate": ("money", "climate"), "money-operations": ("money", "operations"),
         "climate-technology": ("climate", "technology"), "money-regulation": ("money", "regulation")}
 SURE = {"high": 300.0, "mid": 100.0, "low": 20.0, "none": 0.0}
@@ -49,6 +50,75 @@ LEVEL = ("low", "central", "high")
 
 def level_of(u: float) -> str:
     return LEVEL[0] if u < 1 / 3 else LEVEL[2] if u > 2 / 3 else LEVEL[1]
+
+
+class OddsEditor(QWidget):
+    """Own probabilities for the IMO NZF scenarios, in percent (normalised when used)."""
+
+    changed = Signal()
+
+    def __init__(self, ids: tuple[str, ...] = SCENARIOS_):
+        super().__init__()
+        self.grid = QGridLayout(self)
+        self.grid.setContentsMargins(0, 4, 0, 0)
+        self.grid.setHorizontalSpacing(10)
+        self.grid.setVerticalSpacing(4)
+        self.spins: dict[str, QSpinBox] = {}
+        self.names: dict[str, QLabel] = {}
+        self.total = label("", "Faint")
+        self.set_ids(ids)
+
+    def set_ids(self, ids: tuple[str, ...]) -> None:
+        if tuple(self.spins) == tuple(ids):
+            return
+        for w in [*self.spins.values(), *self.names.values()]:
+            self.grid.removeWidget(w)
+            w.hide()
+            w.setParent(None)
+            w.deleteLater()
+        self.spins, self.names = {}, {}
+        g = self.grid
+        for i, sc in enumerate(ids):
+            name = label("", "Muted")
+            sp = QSpinBox()
+            sp.setRange(0, 100)
+            sp.setSuffix(" %")
+            sp.setValue(20)
+            sp.setAlignment(Qt.AlignmentFlag.AlignRight)
+            sp.valueChanged.connect(lambda _v: (self._sum(), self.changed.emit()))
+            g.addWidget(name, i, 0)
+            g.addWidget(sp, i, 1)
+            self.spins[sc], self.names[sc] = sp, name
+        g.addWidget(self.total, len(ids), 0, 1, 2)
+        self.retranslate()
+
+    def values(self) -> dict[str, float]:
+        return {k: float(s.value()) for k, s in self.spins.items()}
+
+    def set_values(self, d: dict | None) -> None:
+        for k, s in self.spins.items():
+            s.blockSignals(True)
+            s.setValue(int(round((d or {}).get(k, 100 / len(self.spins)))))
+            s.blockSignals(False)
+        self._sum()
+
+    def _sum(self) -> None:
+        tot = sum(self.values().values())
+        self.total.setText(tr("dec.odds.sum", total=num(tot)) if tot else tr("dec.odds.zero"))
+
+    def retranslate(self) -> None:
+        for k, n in self.names.items():
+            n.setText(tr(f"nzf.short.{k}"))
+        self._sum()
+
+
+def odds_for(mode: str, chosen: str, own: dict[str, float], ids: tuple[str, ...] = SCENARIOS_) -> dict[str, float]:
+    """Scenario probabilities before the events are applied: equal, the step 2 scenario alone, or own."""
+    if mode == "one":
+        return {s: float(s == chosen) for s in ids}
+    if mode == "own" and sum(own.get(s, 0.0) for s in ids) > 0:
+        return {s: float(own.get(s, 0.0)) for s in ids}
+    return {s: 1.0 for s in ids}
 
 
 class Worker(QObject):
@@ -140,7 +210,13 @@ class StepDecision(Page):
         self.sure_wap = TrLabel("dec.sure.wap", "Muted", wrap=True)    # WAP: the spread is the company's own
         self.sure_wap.setMaximumWidth(320)
         self.sure_more = ReadMore("dec.sure.more")
-        grid.column(TrLabel("dec.odds", "SectionTitle"), self.odds, ReadMore("dec.odds.more"))
+        self.own = OddsEditor()
+        self.own.hide()
+        self.own.changed.connect(self._stale)
+        self.odds_note = label("", "Faint", wrap=True)
+        self.odds_note.setMaximumWidth(380)
+        self.odds_more = ReadMore("dec.odds.more", events="")
+        grid.column(TrLabel("dec.odds", "SectionTitle"), self.odds, self.own, self.odds_note, self.odds_more)
         grid.column(TrLabel("dec.sure", "SectionTitle"), self.sure, self.sure_wap, self.sure_more)
         grid.column(TrLabel("dec.draws", "SectionTitle"), self.draws, ReadMore("dec.draws.more"))
         up.body.addWidget(grid)
@@ -198,6 +274,7 @@ class StepDecision(Page):
         for c in (self.odds, self.sure, self.draws):
             c.picked.connect(lambda v, c=c: (c.set_value(v), self._stale()))
         self.sure.picked.connect(lambda _: self.draw_map())
+        self.odds.picked.connect(lambda _v: self._sync_odds())
         self.axes.picked.connect(lambda v: (self.axes.set_value(v), self.draw_map()))
         self._view_changed(0)
         priorities.changed.connect(self.recompute)
@@ -237,6 +314,7 @@ class StepDecision(Page):
     def recompute(self) -> None:
         self.alts = self.options.alternatives()
         self._stale()
+        self._sync_odds()
         if len(self.alts) < 2:
             self.table.setRowCount(0)
             self.sentence.setText(tr("dec.need_shortlist"))
@@ -364,6 +442,28 @@ class StepDecision(Page):
                                   (tr("dec.radar.you"), tr("dec.3d.above", best=names[best]), tr("dec.3d.below")))
         self.map_note.setText(tr("dec.map.note" + self._wap_suffix(), name=names[here], share=pct(share)))
 
+    def odds_now(self) -> dict[str, float]:
+        """Probabilities SMAA uses: the chosen mode, then the decided events (closed scenarios get 0)."""
+        mode = self._value(self.odds, "equal")
+        nz = self.options.rules.nzf
+        raw = odds_for(mode, nz.resolve(self.options.scenario().nzf), self.own.values(), nz.ids)
+        return nz.gate(raw)
+
+    def _sync_odds(self) -> None:
+        mode = self._value(self.odds, "equal")
+        nz = self.options.rules.nzf
+        self.own.set_ids(nz.ids)
+        self.own.setVisible(mode == "own")
+        p = self.odds_now()
+        if mode == "one":
+            self.odds_note.setText(tr("dec.odds.one.note", name=tr(f"nzf.short.{nz.resolve(self.options.scenario().nzf)}")))
+        else:
+            live = [s for s in nz.ids if p[s] > 0]
+            self.odds_note.setText(tr("dec.odds.live", n=num(len(live)), total=num(len(nz.ids))))
+        rows = [tr("dec.event.row", name=tr(f"nzf.event.{k}"), state=tr(f"nzf.state.{nz.event_state.get(k, 'open')}"))
+                for k in nz.events]
+        self.odds_more.set_key("dec.odds.more", events="\n".join(rows))
+
     def _stale(self) -> None:
         self.status.setText(tr("dec.smaa.stale") if self.smaa is not None else tr("dec.smaa.ready"))
 
@@ -376,7 +476,7 @@ class StepDecision(Page):
                           install=opt.install_years())
         n = int(self._value(self.draws, "10000"))
         kappa = SURE[self._value(self.sure, "mid")]
-        odds = ODDS[self._value(self.odds, "equal")]
+        odds = self.odds_now()
         self.status.setText(tr("dec.smaa.running", n=num(n)))
         self.run_btn.setEnabled(False)
         self.busy.show()
@@ -464,7 +564,7 @@ class StepDecision(Page):
 
         def why(k: int) -> str:
             return tr("dec.fan.why", eua=tr(f"level.{level_of(float(dr['eua'][k]))}"),
-                      nzf=tr(f"nzf.short.{SCENARIOS_[int(dr['scenario'][k])]}"),
+                      nzf=tr(f"nzf.short.{self.options.rules.nzf.ids[int(dr['scenario'][k])]}"),
                       fuel=tr(f"level.{level_of(float(dr['fossil'][k]))}"))
 
         self.fan.set_data(res.details["years"], paths, res.values["npv"][:, j],
@@ -474,7 +574,7 @@ class StepDecision(Page):
                            "worst": tr("dec.fan.worst") + ": " + why(int(np.argmin(ends)))})
 
     def snapshot(self) -> dict:
-        d = {"odds": self._value(self.odds, "equal"), "sure": self._value(self.sure, "mid"),
+        d = {"odds": self._value(self.odds, "equal"), "odds_own": self.own.values(), "sure": self._value(self.sure, "mid"),
              "draws": self._value(self.draws, "10000")}
         if self.smaa is not None:
             d["smaa"] = {"keys": self.smaa.keys, "first": [float(v) for v in self.smaa.acceptability[:, 0]],
@@ -483,7 +583,9 @@ class StepDecision(Page):
 
     def restore(self, d: dict | None) -> None:
         d = d or {}
-        self.odds.set_value(d.get("odds", "equal"))
+        self.odds.set_value(d.get("odds", "equal") if d.get("odds", "equal") in ODDS else "equal")
+        self.own.set_values(d.get("odds_own"))
+        self._sync_odds()
         self.sure.set_value(d.get("sure", "mid"))
         self.draws.set_value(d.get("draws", "10000"))
         self.smaa = None
@@ -504,6 +606,8 @@ class StepDecision(Page):
     def on_language(self) -> None:
         for c in (self.odds, self.sure, self.draws, self.axes):
             c.retranslate()
+        self.own.retranslate()
+        self._sync_odds()
         self.profiles.set_tips([tr("view.grid"), tr("view.overlay")])
         self.views.set_tips([tr("view.radar"), tr("view.map"), tr("view.3d")])
         self._view_changed(self.views.index())

@@ -7,7 +7,6 @@ from PySide6.QtCore import Qt, Signal
 from PySide6.QtWidgets import QButtonGroup, QHBoxLayout, QPushButton, QSizePolicy, QVBoxLayout, QWidget
 
 from ...engine.compliance import BASELINES, YEARS, Rules, evaluate
-from ...engine.regulation.imo_nzf import SCENARIOS
 from ...i18n import eur_short, num, pct, tr
 from .. import anim, theme
 from ..charts import StackedBarChart, Switchable
@@ -44,6 +43,25 @@ class Choice(QWidget):
             b.clicked.connect(lambda _=False, v=value: self.picked.emit(v))
             self.group.addButton(b)
             h.addWidget(b)
+            self.buttons[value] = b
+        self.retranslate()
+
+    def set_options(self, options: list[tuple[str, str]]) -> None:
+        """Replace the buttons (e.g. the NZF scenarios of another rules version)."""
+        for b in self.buttons.values():
+            self.group.removeButton(b)
+            self.layout().removeWidget(b)
+            b.hide()
+            b.setParent(None)
+            b.deleteLater()
+        self.options, self.buttons = options, {}
+        for value, _key in options:
+            b = QPushButton()
+            b.setObjectName("Choice")
+            b.setCheckable(True)
+            b.clicked.connect(lambda _=False, v=value: self.picked.emit(v))
+            self.group.addButton(b)
+            self.layout().addWidget(b)
             self.buttons[value] = b
         self.retranslate()
 
@@ -85,7 +103,7 @@ class StepPosition(Page):
         # --- scenario choices (the only decisions asked here)
         sc = Flow()                                      # wraps when the workspace is narrow (0019)
         self.price = Choice([("low", "pos.price.low"), ("central", "pos.price.central"), ("high", "pos.price.high")])
-        self.nzf = Choice([(s, f"nzf.short.{s}") for s in SCENARIOS])
+        self.nzf = Choice([(s, f"nzf.short.{s}") for s in self.rules.nzf.ids])
         self.base = Choice([(b, f"base.short.{b}") for b in BASELINES])
         self.base_more = ReadMore("pos.baseline.more", pool="", premium="")
         sc.column(TrLabel("pos.price", "SectionTitle"), self.price, ReadMore("pos.price.more"))
@@ -165,6 +183,14 @@ class StepPosition(Page):
             state.ship_changed.connect(self.inputs.load_ship)
             state.standard_changed.connect(self.inputs.load_standard)
             state.view_changed.connect(lambda _: self.recompute())
+        self.recompute()
+
+    def set_rules(self, rules: Rules) -> None:
+        """Compute this project with `rules` (current or an archived version, decision 0027-6)."""
+        self.rules = rules
+        self.inputs.set_rules(rules)
+        self.out.rules = rules
+        self.nzf.set_options([(s, f"nzf.short.{s}") for s in rules.nzf.ids])
         self.recompute()
 
     # ------------------------------------------------------------------ scenario shortcuts

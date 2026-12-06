@@ -59,10 +59,13 @@ class StepOptions(Page):
 
     changed = Signal()
 
+    @property
+    def rules(self) -> Rules:
+        return self.position.rules             # one set of rules per project (may be archived)
+
     def __init__(self, state, position):
         super().__init__(state)
         self.position = position
-        self.rules: Rules = position.rules
         self.lib = M.load()
         self.rows: list[Row] = []
         self.shortlist: set[str] = set()

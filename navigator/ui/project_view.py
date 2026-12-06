@@ -7,6 +7,7 @@ from PySide6.QtCore import Qt, QTimer, Signal
 from PySide6.QtWidgets import QFrame, QHBoxLayout, QPushButton, QStackedWidget, QVBoxLayout, QWidget
 
 from ..data.projects import Project, ProjectStore
+from ..engine.compliance import Rules
 from ..i18n import tr
 from .nodes import NodeFlow
 from .pages.base import Page
@@ -66,6 +67,25 @@ class ProjectView(QWidget):
         self.stepper = RouteStepper(STEP_KEYS)
         bl.addWidget(self.stepper, 1)
         v.addWidget(bar)
+        # older rules: recompute, or keep the original (decision 0027-6)
+        self.notice = QFrame()
+        self.notice.setObjectName("RulesNotice")
+        nlay = QHBoxLayout(self.notice)
+        nlay.setContentsMargins(40, 10, 40, 10)
+        nlay.setSpacing(12)
+        self.notice_text = label("", "", wrap=True)
+        nlay.addWidget(self.notice_text, 1)
+        self.recompute_btn = QPushButton()
+        self.recompute_btn.setObjectName("Primary")
+        self.recompute_btn.clicked.connect(self.use_current_rules)
+        self.keep_btn = QPushButton()
+        self.keep_btn.setObjectName("Ghost")
+        self.keep_btn.clicked.connect(self.keep_rules)
+        nlay.addWidget(self.recompute_btn)
+        nlay.addWidget(self.keep_btn)
+        self.notice.hide()
+        v.addWidget(self.notice)
+        self.current_rules: Rules | None = None
         zones.addWidget(centre, 1)
         self.intel = IntelPanel()
         self.intel.toggled.connect(lambda on: on and self._intel_timer.start())
@@ -135,6 +155,7 @@ class ProjectView(QWidget):
         self._loading = True
         try:
             self.project = project
+            self._apply_rules(project)
             self.state.set_view(project.view if project.view in ("eu", "ww") else "eu")
             inputs = self.position_step.inputs
             self.state.ship_year = None
@@ -166,6 +187,53 @@ class ProjectView(QWidget):
         finally:
             self._loading = False
 
+    # ------------------------------------------------------------------ rule versions
+    def _current(self) -> Rules:
+        if self.current_rules is None:
+            self.current_rules = self.position_step.rules
+        return self.current_rules
+
+    def _apply_rules(self, project: Project) -> None:
+        """Compute with the rules the project was made with when they are older, and ask once."""
+        current = self._current()
+        rules = current
+        older = bool(project.rules) and project.rules != current.versions
+        if older:
+            try:
+                rules = Rules.load_versions(project.rules)
+            except (KeyError, ValueError, OSError):      # unknown version: only the current rules exist
+                rules, older = current, False
+        if not older:
+            project.rules = dict(current.versions)
+        if rules is not self.position_step.rules:
+            self.position_step.set_rules(rules)
+        self.notice.setVisible(older and not project.rules_kept)
+        self._notice_text()
+
+    def _notice_text(self) -> None:
+        if self.project is None:
+            return
+        old = self.project.rules.get("imo_nzf", "")
+        self.notice_text.setText(tr("rules.notice", old=tr(f"rules.version.{old}"),
+                                    new=tr(f"rules.version.{self._current().nzf.version}")))
+        self.recompute_btn.setText(amp(tr("rules.recompute")))
+        self.keep_btn.setText(amp(tr("rules.keep")))
+
+    def use_current_rules(self) -> None:
+        if self.project is None:
+            return
+        self.project.rules, self.project.rules_kept = dict(self._current().versions), False
+        self.notice.hide()
+        self.position_step.set_rules(self._current())
+        self.save_now()
+
+    def keep_rules(self) -> None:
+        if self.project is None:
+            return
+        self.project.rules_kept = True
+        self.notice.hide()
+        self.save_now()
+
     def _dirty(self) -> None:
         if not self._loading and self.project is not None:
             self._save_timer.start()
@@ -178,6 +246,7 @@ class ProjectView(QWidget):
         p.inputs = {**inputs.snapshot(), "options": self.options_step.snapshot(),
                     "priorities": self.priorities_step.snapshot(), "decision": self.decision_step.snapshot()}
         p.view = self.state.view
+        p.rules = dict(self.position_step.rules.versions)
         y = inputs.loaded
         p.ship = {"imo": y.imo, "year": y.year, "name": y.get("name", ""), "type": y.get("ship_type", "")} if y else None
         if inputs.standard:
@@ -302,6 +371,7 @@ class ProjectView(QWidget):
             s.retranslate()
         self.stepper.update()
         self.map_btn.setText(tr("map.toggle"))
+        self._notice_text()
         self.intel.set_open(self.intel.open)
         self._refresh_nav()
         if self.map_btn.isChecked():

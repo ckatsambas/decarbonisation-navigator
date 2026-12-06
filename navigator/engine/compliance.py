@@ -26,7 +26,7 @@ from .models import AnnualEmissions, Ship, YearSeries
 from .regulation.cii import CiiRules, CiiYear, cii_path
 from .regulation.eu_ets import EtsRules, EtsYear, cost_path
 from .regulation.fueleu import FuelEuRules, FuelEuYear, fueleu_path
-from .regulation.imo_nzf import NzfRules, NzfYear, canonical, nzf_path, standard_need, tier_cost
+from .regulation.imo_nzf import NzfRules, NzfYear, nzf_path, standard_need, tier_cost
 from .uncertainty import Estimate
 
 BASELINES = ("least_cost", "pay")
@@ -67,6 +67,21 @@ class Rules:
         return cls(EtsRules.load(override_dir), FuelEuRules.load(override_dir), NzfRules.load(override_dir),
                    CiiRules.load(override_dir), ActivityRules.load(override_dir), F.load(override_dir),
                    Markets.load(override_dir))
+
+    @classmethod
+    def load_versions(cls, versions: dict | None, override_dir: Path | None = None) -> Rules:
+        """The rules a project was computed with: archived versions where they differ from the current
+        files (config/regulation/archive, decision 0027-6)."""
+        rules = cls.load(override_dir)
+        v = (versions or {}).get("imo_nzf")
+        if v and v != rules.nzf.version:
+            rules = replace(rules, nzf=NzfRules.from_params(_params.load_version("imo_nzf", v)))
+        return rules
+
+    @property
+    def versions(self) -> dict[str, str]:
+        """Version tags of the versioned rule files in use."""
+        return {"imo_nzf": self.nzf.version} if self.nzf.version else {}
 
 
 @dataclass(frozen=True)
@@ -171,7 +186,7 @@ def evaluate(profile: Profile, scenario: Scenario, years: range = YEARS, rules: 
 
     ets = cost_path(profile.ship, lambda y: state(y).ets_emissions, scenario.eua, years, rules.ets)
     fe = fueleu_path(profile.ship, lambda y: state(y).emissions, mix, years, rules.fueleu, rules.fuels)
-    nz = nzf_path(profile.ship, imo, mix, years, canonical(scenario.nzf), rules.nzf, rules.fuels,
+    nz = nzf_path(profile.ship, imo, mix, years, scenario.nzf, rules.nzf, rules.fuels,
                   profile.domestic_only, scenario.nzf_price_usd, scenario.nzf_start)
     if rules.nzf.structure(scenario.nzf) == "standard":
         premium = _premium_usd(scenario, rules)

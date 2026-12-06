@@ -234,6 +234,10 @@ QPushButton#MapToggle {{ background: transparent; border: 1px solid {rgba(p.chro
 QPushButton#MapToggle:hover {{ color: {p.chrome_text}; border-color: {p.chrome_text}; }}
 QPushButton#MapToggle:checked {{ background: {rgba(p.chrome_accent, 0.16)}; color: {p.chrome_text};
   border: 1px solid {rgba(p.chrome_accent, 0.7)}; }}
+#RulesNotice {{ background: {p.panel}; border: none; border-top: 1px solid {p.border}; border-bottom: 1px solid {p.border}; }}
+#RulesNotice QLabel {{ color: {p.text}; font-size: 10pt; }}
+#RulesNotice QPushButton#Ghost {{ color: {p.muted}; }}
+#RulesNotice QPushButton#Ghost:hover {{ color: {p.text}; }}
 #StepHint {{ color: {p.faint}; font-size: 9pt; }}
 #Question {{ font-size: 24pt; font-weight: 700; letter-spacing: -0.3px; }}
 #QuestionLede {{ color: {p.muted}; font-size: 10.5pt; }}

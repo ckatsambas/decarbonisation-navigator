@@ -31,7 +31,7 @@ from ..measures import Measure, ShipModel, ship_path
 from ..models import YearSeries
 from ..regulation.eu_ets import cost_path
 from ..regulation.fueleu import fueleu_path
-from ..regulation.imo_nzf import SCENARIOS, STRUCTURES, canonical
+from ..regulation.imo_nzf import STRUCTURES
 from ..uncertainty import Estimate, Sampler
 from . import criteria as C
 
@@ -172,7 +172,7 @@ class Draws:
     eua: np.ndarray
     pool: np.ndarray              # € per t CO2e
     premium: np.ndarray           # $ per t biofuel
-    scenario: np.ndarray          # index into SCENARIOS
+    scenario: np.ndarray          # index into rules.nzf.ids
     nzf_price: np.ndarray         # $ per t CO2e, single-tier NZF scenarios
     nzf_start: np.ndarray         # uniform for the NZF first year within the scenario; NaN = most likely
     surplus: np.ndarray           # $ per NZF surplus unit
@@ -191,7 +191,7 @@ class Draws:
         share = model.profile.eu_share.share if model.profile.eu_share else 1.0
         nz = rules.nzf
         price = scenario.nzf_price_usd if scenario.nzf_price_usd is not None else nz.price_for_level(st.prices)
-        sid = canonical(scenario.nzf)
+        sid = nz.resolve(scenario.nzf)
         start = np.full(k, np.nan)
         if scenario.nzf_start is not None:
             spec = nz.spec(sid)
@@ -203,7 +203,7 @@ class Draws:
                    one * lvl, one * lvl, one * lvl, one * 0.5,
                    one * (scenario.pool_price if scenario.pool_price is not None else mk.pool_price.likely),
                    one * (scenario.bio_premium_usd if scenario.bio_premium_usd is not None else mk.bio_premium.likely),
-                   (one * SCENARIOS.index(sid)).astype(int), one * price, start, one * nz.surplus_range.likely,
+                   (one * nz.ids.index(sid)).astype(int), one * price, start, one * nz.surplus_range.likely,
                    one * share,
                    one * prices.earnings(model.cls.type), one * prices.time_cost_share["likely"], one * st.rate)
 
@@ -212,12 +212,13 @@ class Draws:
                nzf_prob: dict[str, float] | None = None, seed: int = 20261204, uncertain_inputs: bool = True) -> Draws:
         s = Sampler(n, seed)
         mk = rules.markets
-        prob = rules.nzf.gate({canonical(k): v for k, v in (nzf_prob or mk.nzf_probability).items()})
-        p = np.array([prob.get(x, 0.0) for x in SCENARIOS], float)
+        ids = rules.nzf.ids
+        prob = rules.nzf.gate(dict(nzf_prob or mk.nzf_probability))
+        p = np.array([prob.get(x, 0.0) for x in ids], float)
         p = p / p.sum()
         if not uncertain_inputs:
             return cls.likely(keys, n, model, Scenario(), rules, prices, C.Settings())
-        sc = np.searchsorted(np.cumsum(p), s.uniform("nzf_outcome"), side="right").clip(0, len(SCENARIOS) - 1)
+        sc = np.searchsorted(np.cumsum(p), s.uniform("nzf_outcome"), side="right").clip(0, len(ids) - 1)
         share_est = model.profile.eu_share.estimate if model.profile.eu_share else None
         share = s.draw("eu_share", share_est) if share_est is not None and not share_est.is_exact else \
             np.full(n, model.profile.eu_share.share if model.profile.eu_share else 1.0)
@@ -281,12 +282,13 @@ class Simulator:
             self.phys[k] = PlanPhysics(segs)
         self.years = np.arange(FIRST_YEAR, 2051)
         nz = self.rules.nzf
-        tgt = np.full((len(SCENARIOS), len(self.years), 2), np.nan)
+        ids = nz.ids
+        tgt = np.full((len(ids), len(self.years), 2), np.nan)
         applies = nz.in_scope(model.profile.ship) and not model.profile.domestic_only
-        self.kind = np.array([STRUCTURES.index(nz.spec(s).structure) for s in SCENARIOS])
+        self.kind = np.array([STRUCTURES.index(nz.spec(s).structure) for s in ids])
         # first-year tables: sorted years, cumulative probability, most likely year (inf = never)
         self._starts = []
-        for si, s in enumerate(SCENARIOS):
+        for si, s in enumerate(ids):
             spec = nz.spec(s)
             yrs = sorted(spec.start)
             tot = sum(spec.start.values()) or 1.0
@@ -519,8 +521,9 @@ def run(sim: Simulator, include_do_nothing: bool = True, center_weights: np.ndar
     A = len(keys) + (1 if include_do_nothing else 0)
     vals = {k: np.zeros((n, A)) for k in C.KEYS}
     lib = {a: sim.alts[a] for a in keys}
-    as_drafted = np.full(n, SCENARIOS.index("as_drafted"))
-    not_adopted = np.full(n, SCENARIOS.index("none"))
+    ids = sim.rules.nzf.ids
+    as_drafted = np.full(n, ids.index(sim.rules.nzf.resolve("as_drafted")))
+    not_adopted = np.full(n, ids.index(sim.rules.nzf.resolve("none")))
     fan = min(n, FAN_PATHS)
     years = np.arange(sim.st.start, sim.st.end + 1)
     disc = (1 + d.rate[:fan, None]) ** (years[None, :] - 2026)

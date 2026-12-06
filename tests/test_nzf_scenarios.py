@@ -150,3 +150,28 @@ def test_vectorised_start_year_follows_the_draw(sim):
 
 def test_archived_rules_still_load_as_parameters():
     assert NzfRules.load().specs["none"].likely_start is None
+
+
+def test_engine_runs_with_archived_rules(sim):
+    _s, lib, model, sc, st = sim
+    old = Rules.load_versions({"imo_nzf": "2025-04-mepc83"})
+    assert old.nzf.ids == ("as_drafted_2028", "delayed", "not_adopted") and old.versions == {"imo_nzf": "2025-04-mepc83"}
+    assert old.nzf.targets(2028, "as_drafted") is not None and NZ.targets(2028, "as_drafted") is None
+    assert old.nzf.resolve("none") == "not_adopted" and old.nzf.resolve("single_tier") == "as_drafted_2028"
+    s = S.Simulator(model, {"hull_coating": (lib["hull_coating"],)}, sc, st, old)
+    for nz in old.nzf.ids:
+        sc2 = replace(sc, nzf=nz)
+        d = S.Draws.likely(["hull_coating"], 2, model, sc2, old, EC.default_prices(), st)
+        scalar = EC.appraise(model, [lib["hull_coating"]], sc2, st.start, 0.5, st.prices, 0.08, end=st.end, rules=old).npv
+        assert s.npv("hull_coating", d)["npv"] == pytest.approx(np.full(2, scalar), rel=1e-9, abs=1.0), nz
+    r = S.run(s, n=200, nzf_prob={"as_drafted": 1, "none": 1})
+    assert r.acceptability.shape[0] == 2
+
+
+def test_project_rule_versions_are_checked():
+    from navigator.data.projects import LEGACY_RULES, Project
+    assert Project.from_dict({"inputs": {"gt": 1}}).rules == LEGACY_RULES          # saved before versions
+    assert Project.from_dict({}).rules == {}
+    p = Project.from_dict({"rules": {"imo_nzf": "2026-12-mepc85", "../x": "a", "fuels": "<b>", "cii": 3}})
+    assert p.rules == {"imo_nzf": "2026-12-mepc85"} and p.rules_kept is False
+    assert Project.from_dict(json.loads(Project(rules={"imo_nzf": "v"}, rules_kept=True).to_json())).rules_kept

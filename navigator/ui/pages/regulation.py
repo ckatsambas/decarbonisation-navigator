@@ -33,7 +33,6 @@ from ...engine.compliance import BASELINES, YEARS, Profile, Rules, Scenario, Yea
 from ...engine.estimate import EuShare, user_share
 from ...engine.models import AnnualEmissions, ScopeSplit, Ship, ShipCategory, YearSeries
 from ...engine.regulation.cii import MRV_TO_CII
-from ...engine.regulation.imo_nzf import SCENARIOS, canonical
 from ...i18n import eur_short, language, num, pct, pick, tr
 from .. import theme
 from ..charts import BarChart, StackedBarChart
@@ -88,6 +87,17 @@ class TrCombo(QComboBox):
     def select(self, data) -> None:
         i = self.findData(data)
         self.setCurrentIndex(max(i, 0))
+
+    def set_items(self, items: list[tuple[object, object]]) -> None:
+        """Replace the items, keeping the current value when it is still offered."""
+        cur = self.currentData()
+        self.blockSignals(True)
+        self.clear()
+        self.items = list(items)
+        for key, data in self.items:
+            self.addItem(self._text(key), data)
+        self.select(cur)
+        self.blockSignals(False)
 
 
 def fill_table(table: QTableWidget, header_keys: list[str], rows: list[list[str]], colors: dict | None = None) -> None:
@@ -215,7 +225,7 @@ class Inputs(QWidget):
         self.prices = {y: spin(DEFAULTS[f"p{y}"], 2_000, step=5) for y in (2025, 2030, 2050)}
         for y, s in self.prices.items():
             f.addRow(f"EUA {y} (€/t)", s)
-        self.nzf = TrCombo([(f"nzf.{s}", s) for s in SCENARIOS])
+        self.nzf = TrCombo([(f"nzf.{s}", s) for s in rules.nzf.ids])
         self._row(f, "in.nzf", self.nzf)
         self.baseline = TrCombo([(f"base.{b}", b) for b in BASELINES])
         self._row(f, "in.baseline", self.baseline)
@@ -242,6 +252,13 @@ class Inputs(QWidget):
         self.domestic.toggled.connect(self._poke)
         self.retranslate()
         self._cii_type_changed()
+
+    def set_rules(self, rules: Rules) -> None:
+        """Compute with other rules (an archived version); the NZF scenario list follows them."""
+        cur = self.nzf.currentData()
+        self.rules = rules
+        self.nzf.set_items([(f"nzf.{s}", s) for s in rules.nzf.ids])
+        self.nzf.select(rules.nzf.resolve(cur or rules.nzf.ids[0]))
 
     # ------------------------------------------------------------------ helpers
     def _form(self, panel: Panel) -> QFormLayout:
@@ -481,7 +498,7 @@ class Inputs(QWidget):
                     getattr(self, k).setValue(d[k])
             for k in self.COMBOS:
                 if k in d:
-                    getattr(self, k).select(canonical(d[k]) if k == "nzf" else d[k])
+                    getattr(self, k).select(self.rules.nzf.resolve(d[k]) if k == "nzf" else d[k])
             for k, s in self.scope.items():
                 s.setValue(d.get(f"scope_{k}", s.value()))
             for y, s in self.prices.items():

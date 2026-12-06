@@ -19,7 +19,6 @@ from PySide6.QtWidgets import (
 
 from ..engine import optimise as O
 from ..engine.plan import Plan
-from ..engine.regulation.imo_nzf import SCENARIOS, canonical
 from ..i18n import eur_short, language, num, pick, tr
 from . import theme
 from .charts import AnimatedChart, Morph, money_tick, nice_range, with_alpha
@@ -219,7 +218,7 @@ class PlanTimeline(AnimatedChart):
 
 
 class FuturesGrid(QWidget):
-    """3 × 3: fuel and carbon market (rows) × IMO NZF outcome (columns); what is added later and NPV."""
+    """Fuel and carbon market (rows) × IMO NZF scenario (columns); what is added later and NPV."""
 
     def __init__(self):
         super().__init__()
@@ -233,7 +232,7 @@ class FuturesGrid(QWidget):
             if it.widget():
                 it.widget().deleteLater()
         markets = ["low", "central", "high"]
-        outcomes = sorted({b.nzf for b in ad.branches}, key=lambda z: SCENARIOS.index(canonical(z)))
+        outcomes = list(dict.fromkeys(b.nzf for b in ad.branches))        # in the rules' scenario order
         for j, z in enumerate(outcomes, start=1):
             self.grid.addWidget(label(tr(f"nzf.short.{z}"), "Faint"), 0, j, Qt.AlignmentFlag.AlignCenter)
         npvs = [b.npv for b in ad.branches]

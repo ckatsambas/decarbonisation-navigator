@@ -429,3 +429,53 @@ def test_steps_need_their_inputs_and_follow_earlier_changes(win):
     assert pv.limit() == 2                                          # later steps closed again
     pv.go(4)
     assert pv.current == 0
+
+
+def test_older_rules_recompute_or_keep(win):
+    """A project saved with the MEPC 83 rules opens with them and asks once (decision 0027-6)."""
+    pv = start_with_ship(win)
+    pv.next_btn.click()
+    pv.position_step.nzf.picked.emit("none")
+    pv.save_now()
+    pid = pv.project.id
+    current = dict(pv.project.rules)
+    assert current == {"imo_nzf": "2026-12-mepc85"} and pv.notice.isHidden()
+    win.show_lobby()
+    p = win.store.load(pid)                                 # as if saved by an older version
+    p.rules, p.inputs["nzf"] = {"imo_nzf": "2025-04-mepc83"}, "delayed"
+    win.store.save(p)
+    win.open_project(pid)
+    pv = win.project_view
+    pos = pv.position_step
+    assert not pv.notice.isHidden() and "MEPC 83" in pv.notice_text.text()
+    assert pos.rules.nzf.ids == ("as_drafted_2028", "delayed", "not_adopted")
+    assert set(pos.nzf.buttons) == set(pos.rules.nzf.ids) and pos.inputs.nzf.currentData() == "delayed"
+    old_total = sum(r.total_eur for r in pos.results)
+    pv.keep_rules()
+    assert pv.notice.isHidden() and win.store.load(pid).rules_kept
+    win.show_lobby()
+    win.open_project(pid)
+    pv = win.project_view
+    assert pv.notice.isHidden() and pv.position_step.rules.nzf.version == "2025-04-mepc83"
+    pv.use_current_rules()
+    pos = pv.position_step
+    assert pos.rules.nzf.ids[0] == "as_drafted" and pos.inputs.nzf.currentData() == "as_drafted"
+    assert win.store.load(pid).rules == current and not win.store.load(pid).rules_kept
+    assert sum(r.total_eur for r in pos.results) == pytest.approx(old_total)   # MEPC 83 "delayed" = two tiers from 2029
+
+
+def test_decision_odds_modes(win):
+    from navigator.ui.pages.decision import odds_for
+    pv = start_with_ship(win)
+    dec = pv.decision_step
+    ids = pv.position_step.rules.nzf.ids
+    assert dec.odds_now() == pytest.approx({s: 0.2 for s in ids})
+    pv.position_step.nzf.picked.emit("single_tier")
+    dec.odds.picked.emit("one")
+    assert dec.odds_now()["single_tier"] == 1 and "Single tier" in dec.odds_note.text() or "βαθμίδα" in dec.odds_note.text()
+    dec.odds.picked.emit("own")
+    assert not dec.own.isHidden()
+    dec.own.spins["none"].setValue(0)
+    assert dec.odds_now()["none"] == 0 and sum(dec.odds_now().values()) == pytest.approx(1)
+    assert odds_for("own", "x", {s: 0 for s in ids}, ids) == {s: 1.0 for s in ids}
+    assert dec.snapshot()["odds"] == "own" and dec.snapshot()["odds_own"]["none"] == 0

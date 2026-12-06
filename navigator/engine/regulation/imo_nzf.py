@@ -17,7 +17,7 @@ value). All values are in config/regulation/imo_nzf.json.
 from __future__ import annotations
 
 from collections.abc import Callable, Mapping
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from pathlib import Path
 
 from .. import fuels as F
@@ -95,6 +95,7 @@ class NzfRules:
     events: dict[str, Event]
     event_state: dict[str, str]
     version: str = ""
+    aliases: dict[str, str] = field(default_factory=dict)    # other ids that mean one of these
 
     @classmethod
     def load(cls, override_dir: Path | None = None) -> NzfRules:
@@ -102,6 +103,8 @@ class NzfRules:
 
     @classmethod
     def from_params(cls, ps) -> NzfRules:
+        if "single_price_usd" not in ps.values:
+            return cls._from_mepc83(ps)
         base = {int(y): float(v) for y, v in ps["base_target"].items()}
         base.update({int(y): float(v) for y, v in ps["base_target_after_2040"].items()})
         direct = {int(y): float(v) for y, v in ps["direct_target"].items()}
@@ -124,9 +127,50 @@ class NzfRules:
                    soften=(float(so["factor"]), int(so["until"]), int(so["converge"])), events=events,
                    event_state=dict(ps["event_state"]), version=getattr(ps, "version", ""))
 
+    @classmethod
+    def _from_mepc83(cls, ps) -> NzfRules:
+        """Rules of the MEPC 83 schema (archive 2025-04-mepc83): three scenarios that differ only in
+        their start, all with two tiers."""
+        base = {int(y): float(v) for y, v in ps["base_target"].items()}
+        base.update({int(y): float(v) for y, v in ps["base_target_after_2040"].items()})
+        direct = {int(y): float(v) for y, v in ps["direct_target"].items()}
+        direct.update({int(y): float(v) for y, v in ps["direct_target_after_2035"].items()})
+        ru = ps["ru_price_usd"]
+        rename = {"as_drafted": "as_drafted_2028"}           # its own label: two tiers from 2028
+        specs = {rename.get(k, k): ScenarioSpec(rename.get(k, k), "none" if v["first_year"] is None else "two_tier",
+                                                {} if v["first_year"] is None else {int(v["first_year"]): 1.0})
+                 for k, v in ps["scenarios"].items()}
+        sur = float(ps["surplus_unit_value_usd"])
+        return cls(reference=float(ps["reference"]), base=YearSeries(base), direct=YearSeries(direct),
+                   tier1_usd=float(ru["tier1"]), tier2_usd=float(ru["tier2"]), surplus_usd=sur,
+                   gwp=dict(ps["gwp100"]), min_gt=float(ps["min_gross_tonnage"]),
+                   eur_per_usd=float(ps["eur_per_usd"]), specs=specs,
+                   single_price=Estimate(ru["tier1"], ru["tier1"], ru["tier2"], "usd", "imo_nzf"),
+                   surplus_range=Estimate(sur, sur, sur, "usd", "imo_nzf"), soften=(1.0, 2035, 2040),
+                   events={}, event_state={}, version=getattr(ps, "version", ""),
+                   aliases={"as_drafted": "as_drafted_2028", "none": "not_adopted"})
+
     # -------------------------------------------------------------- scenarios
+    @property
+    def ids(self) -> tuple[str, ...]:
+        """Scenario ids of these rules, in file order (the current rules: SCENARIOS)."""
+        return tuple(self.specs)
+
+    def match(self, scenario: str) -> str | None:
+        """The id of these rules that means `scenario` (old or new id), or None."""
+        if scenario in self.specs:
+            return scenario
+        if self.aliases.get(scenario) in self.specs:
+            return self.aliases[scenario]
+        c = canonical(scenario)
+        return c if c in self.specs else None
+
+    def resolve(self, scenario: str) -> str:
+        """Like `match`, falling back to the first scenario."""
+        return self.match(scenario) or self.ids[0]
+
     def spec(self, scenario: str) -> ScenarioSpec:
-        return self.specs[canonical(scenario)]
+        return self.specs[self.resolve(scenario)]
 
     def structure(self, scenario: str) -> str:
         return self.spec(scenario).structure
@@ -177,17 +221,24 @@ class NzfRules:
         """Probabilities after the decided events: contradicted scenarios get 0, the rest are
         renormalised. If every scenario is excluded the input is returned normalised."""
         state = dict(self.event_state if state is None else state)
-        out = {s: max(float(prob.get(s, 0.0)), 0.0) for s in SCENARIOS}
+        mapped: dict[str, float] = {}
+        for k, v in prob.items():                     # old ids on current rules map to the new ones
+            key = self.match(k)
+            if key is not None:
+                mapped[key] = mapped.get(key, 0.0) + float(v)
+        prob = mapped or {s: 1.0 for s in self.ids}   # probabilities written for other rules: equal
+        out = {s: max(float(prob.get(s, 0.0)), 0.0) for s in self.ids}
         for k, ev in self.events.items():
             st = state.get(k, "open")
             gone = ev.excludes_if_happened if st == "happened" else ev.excludes_if_ruled_out if st == "ruled_out" else ()
             for s in gone:
-                out[s] = 0.0
+                if s in out:
+                    out[s] = 0.0
         tot = sum(out.values())
         if tot <= 0:
-            raw = {s: max(float(prob.get(s, 0.0)), 0.0) for s in SCENARIOS}
-            t = sum(raw.values()) or 1.0
-            return {s: v / t for s, v in raw.items()}
+            raw = {s: max(float(prob.get(s, 0.0)), 0.0) for s in self.ids}
+            t = sum(raw.values())
+            return {s: v / t for s, v in raw.items()} if t else {s: 1 / len(self.ids) for s in self.ids}
         return {s: v / tot for s, v in out.items()}
 
     def in_scope(self, ship: Ship) -> bool:
@@ -237,6 +288,7 @@ def nzf_path(ship: Ship, emissions: Callable[[int], AnnualEmissions], mix: Calla
     engine.compliance.price_standard turns it into the cost of the cheapest compliant fuel."""
     rules = rules or NzfRules.load()
     fuels = fuels or F.load()
+    scenario = rules.resolve(scenario)
     structure = rules.structure(scenario)
     prices = rules.prices(scenario, single_usd)
     out = []

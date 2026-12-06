@@ -492,8 +492,7 @@ def scenario_set(base: Scenario, rules: Rules, nzf_prob: Mapping[str, float] | N
     from dataclasses import replace
 
     from .models import YearSeries
-    from .regulation.imo_nzf import canonical
-    nzf_prob = rules.nzf.gate({canonical(k): v for k, v in (nzf_prob or rules.markets.nzf_probability).items()})
+    nzf_prob = rules.nzf.gate(dict(nzf_prob or rules.markets.nzf_probability))
     tot = sum(nzf_prob.values()) or 1.0
     market_prob = dict(market_prob or MARKET_PROB)
     out = []
