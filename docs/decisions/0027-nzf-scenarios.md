@@ -113,6 +113,23 @@ flow from emissions to cost, milestones).
 - Chapter 5: implementation (rule files, archive, traceability, source watching).
 - Chapter 7: the case study per scenario, the fan, the robust choice, SMAA vs regret.
 
+## Implementation (December 2026)
+
+- `config/regulation/imo_nzf.json`, version `2026-12-mepc85`: scenarios with structure, start
+  probabilities and trajectory; single-tier price PERT $100 / $150 / $380 (assumed mode); surplus
+  units 0 (range 0–100 in SMAA); softening factor 0.5 to 2035, converging by 2040; five events, all
+  open at this version. `archive/imo_nzf/2025-04-mepc83.json` keeps the earlier rules; the old ids
+  map as delayed → two tiers from 2029, not adopted → no measure.
+- The fuel standard is costed as the premium of the biofuel blend that brings the GFI to the target;
+  its side effects on the EU ETS and FuelEU are not credited (conservative).
+- `engine/mcda/robust.py`: NPV per scenario at the most likely values, rank per scenario (NPV column
+  replaced, everything else unchanged), regret, minimax and expected regret.
+- Step 2: fan across scenarios; the single-tier price follows the EU carbon price level unless set in
+  the details. Step 5: probability modes, open questions, and the panel "Under each IMO scenario"
+  with the ranking and regret views. Report and workbook: tables by scenario.
+- Projects record their rule versions; older projects open with archived rules and offer recompute or
+  keep. `.github/workflows/sources.yml` and `tools/propose_rules.py` keep the rules current.
+
 ## Work plan (after approval)
 
 1. Rule files: new `imo_nzf.json` schema with the five scenarios and events; archive of the MEPC 83

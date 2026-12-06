@@ -67,6 +67,11 @@ analysis, no findings allowed) and `pip-audit` (known vulnerabilities in the dep
 run with read-only permissions; only the job that attaches files to a release can write, and every
 third-party action is pinned to a commit.
 
+The weekly `Source watch` workflow reads the public pages behind the rule files and may open issues
+(`issues: write`, nothing else). It runs only in GitHub Actions: it does not change the repository, and
+the program itself still never connects to the internet. Page text quoted in an issue is shown as plain
+text, with mentions neutralised.
+
 ## Reporting a problem
 
 Please write to the author privately through GitHub (Security → Report a vulnerability) rather than

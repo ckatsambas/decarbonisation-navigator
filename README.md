@@ -34,10 +34,10 @@ flows forward automatically.
 | Step | Question | What the user does | What the program computes |
 |---|---|---|---|
 | 1 · Ship | Which ship? | Finds a ship in EU MRV by IMO number, name or company, or picks a standard ship of a given type and size | The ship's emissions history, an estimate of its size, its worldwide activity and a calibrated power model; a 3D model of the ship type with its particulars |
-| 2 · Cost of inaction | What does doing nothing cost? | Chooses carbon-price and IMO scenarios and the baseline | EU ETS, FuelEU Maritime and IMO Net-Zero costs and the CII rating, year by year to 2050, shown as a flow from emissions to cost |
+| 2 · Cost of inaction | What does doing nothing cost? | Chooses carbon-price and IMO scenarios and the baseline | EU ETS, FuelEU Maritime and IMO Net-Zero costs and the CII rating, year by year to 2050, shown as a flow from emissions to cost; a fan of that cost across the five IMO scenarios, each one a click away |
 | 3 · Measures | What could the ship do? | Ticks the measures to compare; sets installation year, service life, fuel prices and discount rate | Cut, investment, NPV, payback and cost per tonne avoided for each of 27 measures; the decarbonisation route against the FuelEU limits; the Pareto front of timed investment plans and a two-stage adaptive plan |
 | 4 · Priorities | What matters to the company? | Orders criteria on a ladder (WAP) or compares them (BWM, AHP) | Criteria weights, their ranges and how stable they are |
-| 5 · Decision | Which option, and how sure? | Runs the uncertainty analysis | Rankings by four methods, option profiles, a priority map, and SMAA-2 acceptabilities over thousands of futures |
+| 5 · Decision | Which option, and how sure? | Sets the chances of the IMO scenarios and runs the uncertainty analysis | Rankings by four methods, the ranking and the regret of each option under each IMO scenario, option profiles, a priority map, and SMAA-2 acceptabilities over thousands of futures |
 | 6 · Report | What do we tell the board? | Picks the language | A PDF report and an Excel workbook with every table |
 
 A project map shows the whole assessment as one flow of nodes, from the vessel to the report.
@@ -79,7 +79,7 @@ the numbers in the program, in the report and in the thesis.
 |---|---|
 | **EU ETS** | Covered CO2e = Σ gases GWP × Σ scopes coverage × tonnes (100% within and between EU ports, 50% to or from them); allowances = covered × phase-in × (1 − ice-class reduction); cost = allowances × EUA price, paid in the following year |
 | **FuelEU Maritime** | Balance = (target − GHG intensity) × energy in scope, with target = 91.16 gCO2e/MJ × (1 − reduction); penalty = deficit ÷ (intensity × 41,000) × €2,400, rising 10% for each consecutive deficit year |
-| **IMO Net-Zero Framework** | GHG fuel intensity against the base and direct targets (93.3 gCO2e/MJ × (1 − reduction)); Tier 2 deficits at $380 and Tier 1 at $100 per t CO2e; surplus units; scenarios adopted, delayed and not adopted |
+| **IMO Net-Zero Framework** | GHG fuel intensity against the base and direct targets (93.3 gCO2e/MJ × (1 − reduction)). After MEPC 85 (December 2026) left the framework unadopted, five scenarios describe its possible form: **A** two tiers as drafted from 2029 (Tier 2 at $380, Tier 1 at $100 per t CO2e); **B** a single tier from 2029 at one uncertain price (PERT $100 / $150 / $380); **C** a fuel standard with no carbon price, met with the cheapest compliant biofuel blend; **D** later (2030–2031) and softer to 2035, converging to the drafted 2040 target; **E** no global measure |
 | **CII** | Attained AER against the required value `a · capacity^(−c) · (1 − Z)`, rated A to E |
 
 Two baselines are available for "doing nothing": pay every FuelEU penalty, or meet FuelEU at least
@@ -128,18 +128,34 @@ safety) and **regulation** (exposure to the IMO framework).
 - **Rankings** (`mcda/ranking.py`): SAW, TOPSIS, PROMETHEE II and VIKOR, each on the same decision
   matrix and weights, and a consensus that shows where the methods agree (mean Spearman correlation).
 - **Uncertainty** (`engine/uncertainty.py`, `mcda/smaa.py`). Every estimated input (ship size, EU share,
-  technology effects and costs, fuel and carbon prices, the IMO outcome) is a PERT distribution. SMAA-2
+  technology effects and costs, fuel and carbon prices) is a PERT distribution. The IMO scenario is drawn
+  first, with equal chances, only the scenario chosen in step 2, or the user's own chances, and then the
+  values inside it (single-tier price, start year, value of surplus units). SMAA-2
   (Lahdelma & Salminen, 2001) draws thousands of futures and weight vectors consistent with the
   user's answers, with common random numbers so all options face the same future. It reports the
   rank acceptability of each option, its central weights and its confidence factor. The physics is
   computed on a grid of effect quantiles and interpolated, and the money is vectorised with NumPy, so
   10,000 futures take seconds.
+- **Robustness to the IMO outcome** (`mcda/robust.py`). Each option's NPV under each scenario gives its
+  rank in that scenario and its regret, the NPV it gives up against the best option there (Savage).
+  Minimax regret picks the option whose worst regret is smallest without any probabilities; expected
+  regret uses the chosen chances. When the two agree, the recommendation does not depend on how likely
+  each IMO outcome is thought to be.
 
 ### 6. Parameters and sources
 
 Every regulatory and technical value (`navigator/config/`) is stored as JSON with its source and the
 date it was checked. A file with the same name in a user folder overrides individual values, so a rule
 change does not need a new build. Values still to be confirmed are flagged in the files.
+
+Rules change, so they are versioned. Every version of a rule file stays in
+`navigator/config/regulation/archive/` with an index of when it applied and why it was replaced. A
+project records the versions it was computed with; opened after the rules have changed, it offers to
+recompute with the current rules or keep the original. Scenarios depend on open questions (for the IMO:
+adopted in 2027, two tiers kept, carbon price kept, in force by 2029, negotiations abandoned); once one
+is decided, the scenarios it contradicts get no chance. A weekly GitHub workflow checks the source
+pages and opens an issue when one changes, and `tools/propose_rules.py` prepares the new version on a
+branch for review. Nothing is merged automatically, and the program itself never goes online.
 
 ## Security
 
@@ -206,7 +222,7 @@ python tools/record_case.py out/       # the same, as a video with GIFs (needs f
 
 ### Building the programs
 
-Publishing a release on GitHub (Releases → Draft a new release → a new tag such as `v0.2.6` on `main`)
+Publishing a release on GitHub (Releases → Draft a new release → a new tag such as `v0.3.0` on `main`)
 builds, tests and self-tests the Windows and macOS programs, then attaches them to the release with
 their checksums. `pyinstaller --noconfirm navigator.spec` builds locally.
 
@@ -216,23 +232,26 @@ their checksums. `pyinstaller --noconfirm navigator.spec` builds locally.
 navigator/
   engine/          calculations only, no interface code
     regulation/    EU ETS, FuelEU Maritime, IMO Net-Zero Framework, CII
-    mcda/          criteria, WAP, BWM, AHP, rankings, SMAA-2
+    mcda/          criteria, WAP, BWM, AHP, rankings, SMAA-2, robustness and regret
     power, fuels, sizing, estimate, measures, economics, optimise, plan, uncertainty
   data/            EU MRV importer and database, projects, local accounts, input safety
   report/          PDF (matplotlib) and Excel (openpyxl) report
-  config/          regulatory and technical parameters as JSON, each value with its source
+  config/          regulatory and technical parameters as JSON, each value with its source;
+                   regulation/archive keeps every earlier version
   i18n/            English and Greek texts, switched live
   ui/              PySide6 interface: lobby, six steps, charts, node flows, vessel model, themes
 docs/decisions/    one note per design decision
 docs/validation/   checks of the engine against published data
 tests/             pytest: engine against worked examples, interface smoke tests, security tests
-tools/             data building, validation, case study, recording
+tools/             data building, validation, case study, recording, source watch, rule versions
 ```
 
 ## Limitations
 
 - One ship at a time: fleets, FuelEU pooling, banking and borrowing are not modelled.
-- The IMO Net-Zero Framework follows the MEPC 83 draft; its final form and prices may differ.
+- The IMO scenarios are assumptions about a negotiation, not forecasts; they will be replaced by the
+  adopted text. Rewards for zero and near-zero fuels are not valued, and a change of the EU ETS for
+  voyages outside the EU after a global measure is not modelled.
 - Measure costs and effects come from published studies and are given as ranges, not quotes.
 - Outermost-region and small-island exemptions from the EU ETS are not applied automatically.
 
