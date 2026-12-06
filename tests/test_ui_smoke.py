@@ -72,7 +72,7 @@ def test_price_and_nzf_shortcuts(win):
     pos.recompute()
     assert pos.inputs.prices[2050].value() == 250
     assert pos.price.buttons["high"].isChecked()
-    pos.nzf.picked.emit("not_adopted")
+    pos.nzf.picked.emit("none")
     pos.recompute()
     assert all(not r.nzf.applies for r in pos.results)
 
@@ -289,7 +289,7 @@ def test_investment_plans_join_the_ranking(win, qtbot, tmp_path):
     assert any(a.key == key for a in alts) and opt.alt_name(key).startswith(plans.labels[key])
     plans.run_adaptive()
     qtbot.waitUntil(lambda: plans.adaptive_result is not None, timeout=120_000)
-    assert len(plans.adaptive_result.branches) == 9
+    assert len(plans.adaptive_result.branches) == 15
     pv.next_btn.click()
     pv.next_btn.click()
     dec = pv.decision_step

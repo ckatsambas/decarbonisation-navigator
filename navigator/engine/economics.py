@@ -22,7 +22,7 @@ from pathlib import Path
 from . import fuels as F
 from . import params as _params
 from . import power as PW
-from .compliance import Rules, Scenario, YearResult, evaluate
+from .compliance import Rules, Scenario, YearResult, evaluate, for_level
 from .measures import Measure, ShipModel, ship_path
 from .models import YearSeries
 
@@ -119,6 +119,7 @@ def appraise(model: ShipModel, measures: Iterable[Measure], scenario: Scenario, 
 
     # regimes with and without the measures (same scenario, same baseline rule)
     path = ship_path(model, ms, start, q, fuels)
+    scenario = for_level(scenario, price_path, rules)
     base = evaluate(model.profile, scenario, years, rules)
     after = evaluate(model.profile, scenario, years, rules, path)
     by_year = {b.year: (b, a) for b, a in zip(base, after, strict=True)}

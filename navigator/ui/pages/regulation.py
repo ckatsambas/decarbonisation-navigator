@@ -33,7 +33,7 @@ from ...engine.compliance import BASELINES, YEARS, Profile, Rules, Scenario, Yea
 from ...engine.estimate import EuShare, user_share
 from ...engine.models import AnnualEmissions, ScopeSplit, Ship, ShipCategory, YearSeries
 from ...engine.regulation.cii import MRV_TO_CII
-from ...engine.regulation.imo_nzf import SCENARIOS
+from ...engine.regulation.imo_nzf import SCENARIOS, canonical
 from ...i18n import eur_short, language, num, pct, pick, tr
 from .. import theme
 from ..charts import BarChart, StackedBarChart
@@ -481,7 +481,7 @@ class Inputs(QWidget):
                     getattr(self, k).setValue(d[k])
             for k in self.COMBOS:
                 if k in d:
-                    getattr(self, k).select(d[k])
+                    getattr(self, k).select(canonical(d[k]) if k == "nzf" else d[k])
             for k, s in self.scope.items():
                 s.setValue(d.get(f"scope_{k}", s.value()))
             for y, s in self.prices.items():

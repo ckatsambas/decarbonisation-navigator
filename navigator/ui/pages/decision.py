@@ -38,9 +38,9 @@ from .base import Page
 from .position import Choice
 
 DRAWS = ("2000", "10000", "20000")
-ODDS = {"equal": {"as_drafted": 1, "delayed": 1, "not_adopted": 1},
-        "adopt": {"as_drafted": 0.6, "delayed": 0.2, "not_adopted": 0.2},
-        "reject": {"as_drafted": 0.2, "delayed": 0.2, "not_adopted": 0.6}}
+ODDS = {"equal": {s: 1 for s in SCENARIOS_},
+        "adopt": {"as_drafted": 0.3, "single_tier": 0.3, "fuel_standard": 0.1, "later_softer": 0.2, "none": 0.1},
+        "reject": {"as_drafted": 0.1, "single_tier": 0.1, "fuel_standard": 0.1, "later_softer": 0.2, "none": 0.5}}
 AXES = {"money-climate": ("money", "climate"), "money-operations": ("money", "operations"),
         "climate-technology": ("climate", "technology"), "money-regulation": ("money", "regulation")}
 SURE = {"high": 300.0, "mid": 100.0, "low": 20.0, "none": 0.0}

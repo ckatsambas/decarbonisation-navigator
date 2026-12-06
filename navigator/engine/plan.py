@@ -10,7 +10,7 @@ from collections.abc import Iterable, Mapping
 from dataclasses import dataclass
 
 from . import power as PW
-from .compliance import Rules, Scenario, evaluate
+from .compliance import Rules, Scenario, evaluate, for_level
 from .economics import Appraisal, Prices, YearFlow, _wtw_t, default_prices
 from .measures import Measure, ShipModel, _ets_rules, year_state
 
@@ -93,9 +93,10 @@ def appraise_plan(model: ShipModel, lib: Mapping[str, Measure], plan: Plan, scen
     end = horizon(model, start, prices, end, build_year)
     years = range(min(2024, start), 2051)
     before = phys.state(frozenset())
-    bkey = (id(scenario), years.start, id(rules))
-    if bkey not in phys.base_results:
-        phys.base_results[bkey] = (scenario, evaluate(model.profile, scenario, years, rules))
+    bkey = (id(scenario), price_path, years.start, id(rules))
+    original, scenario = scenario, for_level(scenario, price_path, rules)
+    if bkey not in phys.base_results:          # keeps `original` alive so its id is not reused
+        phys.base_results[bkey] = (original, evaluate(model.profile, scenario, years, rules))
     base = phys.base_results[bkey][1]
     after = evaluate(model.profile, scenario, years, rules, lambda y: phys.state(plan.active(y)) if plan else before)
     by_year = {b.year: (b, a) for b, a in zip(base, after, strict=True)}

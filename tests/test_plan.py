@@ -104,7 +104,7 @@ def test_adaptive_plan_shares_the_first_stage(ship):
     lib, model, sc = ship
     libd = {k: lib[k] for k in lib_keys(lib)}
     ad = O.adaptive(model, libd, KEYS[:6], sc, O.Settings(start=2027, window=6), RULES, decide_after=2028)
-    assert len(ad.branches) == 9 and sum(b.prob for b in ad.branches) == pytest.approx(1)
+    assert len(ad.branches) == 15 and sum(b.prob for b in ad.branches) == pytest.approx(1)
     for b in ad.branches:
         assert Plan_now(b.plan, 2028) == ad.now.installs
     assert ad.value_of_flexibility >= -1e-6 * max(abs(ad.expected_rigid), 1)

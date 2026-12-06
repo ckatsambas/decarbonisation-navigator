@@ -1,8 +1,9 @@
 {
   "name": "imo_nzf",
+  "version": "2026-12-mepc85",
   "title": {
-    "el": "IMO Net-Zero Framework (σχέδιο MEPC 83)",
-    "en": "IMO Net-Zero Framework (MEPC 83 draft)"
+    "el": "IMO Net-Zero Framework (σενάρια μετά τη MEPC 85)",
+    "en": "IMO Net-Zero Framework (scenarios after MEPC 85)"
   },
   "sources": {
     "abs_mepc83": {
@@ -26,8 +27,28 @@
       "checked": "2026-10-24"
     },
     "assume": {
-      "title": "Modelling assumption of this application (no official value yet); documented in docs/decisions/0005",
-      "checked": "2026-10-24"
+      "title": "Modelling assumption of this application (no official value yet); documented in docs/decisions/0005 and 0027",
+      "checked": "2026-12-06"
+    },
+    "engine_mepc85": {
+      "title": "ENGINE, MEPC 85: No Friday resumption for extraordinary session (1 Dec 2026)",
+      "checked": "2026-12-06"
+    },
+    "gcaptain_mepc85": {
+      "title": "gCaptain, IMO Net-Zero Framework faces major overhaul as climate talks stall again (3 Dec 2026)",
+      "checked": "2026-12-06"
+    },
+    "dnv_mepc85": {
+      "title": "DNV, IMO MEPC 85: outline for an adjusted GHG framework (2026)",
+      "checked": "2026-12-06"
+    },
+    "shipbunker_tiers": {
+      "title": "Ship & Bunker, working group divided on one-tier or two-tier structure (2026)",
+      "checked": "2026-12-06"
+    },
+    "gmf_scenarios": {
+      "title": "Global Maritime Forum, Uncertainty at the IMO: three scenarios and their consequences for shipping's transition (2026)",
+      "checked": "2026-12-06"
     }
   },
   "values": {
@@ -84,7 +105,7 @@
         "tier2": 380
       },
       "source": "abs_mepc83",
-      "note": "Initial prices for reporting periods 2028–2030 (USD per t CO2e)."
+      "note": "Two-tier scenario (A): initial MEPC 83 prices, USD per t CO2e."
     },
     "ru_price_after_2030": {
       "value": "constant",
@@ -121,20 +142,156 @@
       "value": 0.8666,
       "source": "bancaditalia"
     },
+    "single_price_usd": {
+      "value": {
+        "low": 100,
+        "likely": 150,
+        "high": 380
+      },
+      "source": "assume",
+      "status": "verify",
+      "note": "Single-tier scenarios (B, D): one price per t CO2e, PERT between the two drafted prices with the mode in the lower range. Deterministic views take low / likely / high from the step 2 price level."
+    },
+    "surplus_unit_range_usd": {
+      "value": {
+        "low": 0,
+        "likely": 0,
+        "high": 100
+      },
+      "source": "assume",
+      "status": "verify",
+      "note": "Range sampled in SMAA for priced scenarios; deterministic views use the likely value."
+    },
+    "softening": {
+      "value": {
+        "factor": 0.5,
+        "until": 2035,
+        "converge": 2040
+      },
+      "source": "assume",
+      "status": "verify",
+      "note": "Scenario D: the drafted reductions are multiplied by the factor up to 'until', then the factor rises linearly to 1 at 'converge' (the drafted 2040 value)."
+    },
+    "legacy_scenarios": {
+      "value": {
+        "delayed": "as_drafted",
+        "not_adopted": "none"
+      },
+      "source": "assume",
+      "note": "Scenario ids of the MEPC 83 rules (2025-04-mepc83) mapped to the current ones when an older project is opened."
+    },
+    "events": {
+      "value": {
+        "adopted_2027": {
+          "excludes_if_happened": [
+            "none"
+          ],
+          "excludes_if_ruled_out": [
+            "as_drafted",
+            "single_tier",
+            "fuel_standard"
+          ]
+        },
+        "two_tiers_kept": {
+          "excludes_if_happened": [
+            "single_tier",
+            "fuel_standard",
+            "later_softer",
+            "none"
+          ],
+          "excludes_if_ruled_out": [
+            "as_drafted"
+          ]
+        },
+        "carbon_price_kept": {
+          "excludes_if_happened": [
+            "fuel_standard",
+            "none"
+          ],
+          "excludes_if_ruled_out": [
+            "as_drafted",
+            "single_tier",
+            "later_softer"
+          ]
+        },
+        "in_force_2029": {
+          "excludes_if_happened": [
+            "later_softer",
+            "none"
+          ],
+          "excludes_if_ruled_out": [
+            "as_drafted",
+            "single_tier",
+            "fuel_standard"
+          ]
+        },
+        "negotiations_abandoned": {
+          "excludes_if_happened": [
+            "as_drafted",
+            "single_tier",
+            "fuel_standard",
+            "later_softer"
+          ],
+          "excludes_if_ruled_out": [
+            "none"
+          ]
+        }
+      },
+      "source": "dnv_mepc85",
+      "status": "verify",
+      "note": "Open questions named in the MEPC 85 outline. Each event is open, happened or ruled out; once decided, the scenarios it contradicts get probability 0 and the rest are renormalised."
+    },
+    "event_state": {
+      "value": {
+        "adopted_2027": "open",
+        "two_tiers_kept": "open",
+        "carbon_price_kept": "open",
+        "in_force_2029": "open",
+        "negotiations_abandoned": "open"
+      },
+      "source": "gcaptain_mepc85",
+      "note": "State of each event at the version date; changed with a new rules release."
+    },
     "scenarios": {
       "value": {
         "as_drafted": {
-          "first_year": 2028
+          "structure": "two_tier",
+          "start": {
+            "2029": 1.0
+          },
+          "trajectory": "drafted"
         },
-        "delayed": {
-          "first_year": 2029
+        "single_tier": {
+          "structure": "single_tier",
+          "start": {
+            "2029": 1.0
+          },
+          "trajectory": "drafted"
         },
-        "not_adopted": {
-          "first_year": null
+        "fuel_standard": {
+          "structure": "standard",
+          "start": {
+            "2029": 1.0
+          },
+          "trajectory": "drafted"
+        },
+        "later_softer": {
+          "structure": "single_tier",
+          "start": {
+            "2030": 0.5,
+            "2031": 0.5
+          },
+          "trajectory": "softened"
+        },
+        "none": {
+          "structure": "none",
+          "start": {},
+          "trajectory": "drafted"
         }
       },
       "source": "assume",
-      "note": "Adoption vote due 4 December 2026. 'Delayed' shifts the start by one year with the same calendar targets."
+      "status": "verify",
+      "note": "Decision 0027. MEPC 85 (Dec 2026) did not adopt the NZF; entry into force no earlier than 2029. 'start' gives the probability of each first compliance year. Single-tier and fuel-standard scenarios use the base trajectory as their one target. A fuel standard has no remedial units: the ship blends the market's biofuel until it meets the target."
     }
   }
 }

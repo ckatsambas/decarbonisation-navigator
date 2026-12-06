@@ -43,8 +43,10 @@ class Param:
 
 
 class ParamSet:
-    def __init__(self, name: str, sources: dict[str, Source], values: dict[str, Param], origin: list[Path]):
+    def __init__(self, name: str, sources: dict[str, Source], values: dict[str, Param], origin: list[Path],
+                 version: str = ""):
         self.name = name
+        self.version = version
         self.sources = sources
         self.values = values
         self.origin = origin
@@ -94,11 +96,33 @@ def load(name: str, *, base_dir: Path | None = None, override_dir: Path | None =
     sources = {sid: Source(id=sid, **s) for sid, s in sources_raw.items()}
     values = {k: Param(key=k, value=v["value"], source=v["source"], status=v.get("status", VERIFIED),
                        note=v.get("note", "")) for k, v in values_raw.items()}
-    ps = ParamSet(raw.get("name", name), sources, values, origin)
+    ps = ParamSet(raw.get("name", name), sources, values, origin, str(raw.get("version", "")))
     errs = ps.validate()
     if errs:
         raise ValueError("; ".join(errs))
     return ps
+
+
+def archive_index(base_dir: Path | None = None) -> dict:
+    """Index of every rule file version kept in config/regulation/archive (never deleted)."""
+    base_dir = base_dir or CONFIG_DIR / "regulation"
+    path = base_dir / "archive" / "index.json"
+    return _read(path) if path.exists() else {}
+
+
+def load_version(name: str, version: str, *, base_dir: Path | None = None) -> ParamSet:
+    """A rule file as it was at `version` (from the archive); the current file if it has that version."""
+    base_dir = base_dir or CONFIG_DIR / "regulation"
+    current = load(name, base_dir=base_dir)
+    if current.version == version:
+        return current
+    entry = next((e for e in archive_index(base_dir).get(name, []) if e.get("version") == version), None)
+    if entry is None:
+        raise KeyError(f"{name}: no archived version '{version}'")
+    file = (base_dir / "archive" / entry["file"]).resolve()
+    if (base_dir / "archive").resolve() not in file.parents:
+        raise ValueError(f"{name}: archive entry outside the archive folder")
+    return load(file.stem, base_dir=file.parent)
 
 
 def available(base_dir: Path | None = None) -> list[str]:

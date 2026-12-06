@@ -1,0 +1,21 @@
+{
+  "note": "Every rule file version ever used. Files here are never deleted; a project computed with an older version can be reopened with it.",
+  "imo_nzf": [
+    {
+      "version": "2025-04-mepc83",
+      "file": "imo_nzf/2025-04-mepc83.json",
+      "valid_from": "2025-04-11",
+      "valid_to": "2026-12-05",
+      "superseded_by": "2026-12-mepc85",
+      "reason": "MEPC 85 did not adopt the NZF; the scenarios now describe its form (structure, start, ambition, price), decision 0027."
+    },
+    {
+      "version": "2026-12-mepc85",
+      "file": "imo_nzf/2026-12-mepc85.json",
+      "valid_from": "2026-12-06",
+      "valid_to": null,
+      "superseded_by": null,
+      "reason": "Current."
+    }
+  ]
+}

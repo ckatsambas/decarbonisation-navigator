@@ -27,7 +27,7 @@ import numpy as np
 from scipy.optimize import Bounds, LinearConstraint, milp
 from scipy.sparse import lil_matrix
 
-from .compliance import Rules, Scenario, evaluate
+from .compliance import Rules, Scenario, evaluate, for_level
 from .economics import Appraisal, Prices, _wtw_t, default_prices
 from .measures import Measure, ShipModel
 from .plan import Plan, SetPhysics, appraise_plan, horizon
@@ -108,6 +108,7 @@ def coefficients(model: ShipModel, lib: Mapping[str, Measure], keys: Sequence[st
     fuels = rules.fuels
     phys = physics or SetPhysics(model, lib, st.q, rules)
     usd = rules.nzf.eur_per_usd
+    scenario = for_level(scenario, st.price_path, rules)
     end = horizon(model, st.start, prices, st.end)
     years = list(range(st.start, end + 1))
     install = [y for y in range(st.start, st.start + st.window) if y <= end]
@@ -486,11 +487,13 @@ class Adaptive:
 
 def scenario_set(base: Scenario, rules: Rules, nzf_prob: Mapping[str, float] | None = None,
                  market_prob: Mapping[str, float] | None = None) -> list[tuple[str, str, float, Scenario]]:
-    """Nine futures: fuel and carbon market (low / central / high) × IMO NZF outcome."""
+    """Futures: fuel and carbon market (low / central / high) × IMO NZF scenario with a probability
+    above 0 after the decided events (decision 0027)."""
     from dataclasses import replace
 
     from .models import YearSeries
-    nzf_prob = dict(nzf_prob or rules.markets.nzf_probability)
+    from .regulation.imo_nzf import canonical
+    nzf_prob = rules.nzf.gate({canonical(k): v for k, v in (nzf_prob or rules.markets.nzf_probability).items()})
     tot = sum(nzf_prob.values()) or 1.0
     market_prob = dict(market_prob or MARKET_PROB)
     out = []

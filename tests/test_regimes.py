@@ -60,13 +60,14 @@ def test_fueleu_half_coverage_and_compliant_fuel():
 
 def test_nzf_tiers_and_scenarios():
     em = AnnualEmissions(co2=ScopeSplit(outside=HFO_T * 3.114))          # all outside the EU
-    y = nzf_path(SHIP, const(em), const({"hfo": 1}), range(2028, 2029), "as_drafted", NZ, FUELS)[0]
+    y = nzf_path(SHIP, const(em), const({"hfo": 1}), range(2028, 2029), "as_drafted", NZ, FUELS, start=2028)[0]
     assert y.gfi == pytest.approx(91.6012, rel=1e-5)
     assert y.tier2_t == pytest.approx(823.46, rel=1e-4)
     assert y.tier1_t == pytest.approx(4912.245, rel=1e-4)
     assert y.cost_usd == pytest.approx(804_139.3, rel=1e-4)
     assert y.cost_eur == pytest.approx(804_139.3 * NZ.eur_per_usd, rel=1e-6)
-    assert not nzf_path(SHIP, const(em), const({"hfo": 1}), range(2028, 2029), "delayed")[0].applies
+    assert not nzf_path(SHIP, const(em), const({"hfo": 1}), range(2028, 2029), "as_drafted")[0].applies   # from 2029
+    assert not any(r.applies for r in nzf_path(SHIP, const(em), const({"hfo": 1}), range(2028, 2051), "none"))
     assert not any(r.applies for r in nzf_path(SHIP, const(em), const({"hfo": 1}), range(2028, 2051), "not_adopted"))
     assert not nzf_path(SHIP, const(em), const({"hfo": 1}), range(2030, 2031), domestic_only=True)[0].applies
 
@@ -74,7 +75,7 @@ def test_nzf_tiers_and_scenarios():
 def test_nzf_interpolated_targets_and_surplus():
     base, direct = NZ.targets(2029, "as_drafted")
     assert (base, direct) == (pytest.approx(87.702), pytest.approx(75.573))
-    y = nzf_path(SHIP, const(EM), const({"bio_methanol": 1}), range(2028, 2029))[0]
+    y = nzf_path(SHIP, const(EM), const({"bio_methanol": 1}), range(2029, 2030))[0]
     assert y.surplus_t > 0 and y.tier1_t == 0 and y.cost_usd <= 0
 
 

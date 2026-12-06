@@ -84,13 +84,15 @@
     },
     "nzf_probability": {
       "value": {
-        "as_drafted": 0.3334,
-        "delayed": 0.3333,
-        "not_adopted": 0.3333
+        "as_drafted": 0.2,
+        "single_tier": 0.2,
+        "fuel_standard": 0.2,
+        "later_softer": 0.2,
+        "none": 0.2
       },
       "source": "assume",
       "status": "verify",
-      "note": "Equal chances of the three IMO NZF outcomes in SMAA until the vote of 4 December 2026; adjustable in step 5."
+      "note": "Default: equal probability for the five scenarios of decision 0027 (principle of insufficient reason)."
     }
   }
 }

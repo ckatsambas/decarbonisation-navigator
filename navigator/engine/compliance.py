@@ -26,7 +26,7 @@ from .models import AnnualEmissions, Ship, YearSeries
 from .regulation.cii import CiiRules, CiiYear, cii_path
 from .regulation.eu_ets import EtsRules, EtsYear, cost_path
 from .regulation.fueleu import FuelEuRules, FuelEuYear, fueleu_path
-from .regulation.imo_nzf import NzfRules, NzfYear, nzf_path, tier_cost
+from .regulation.imo_nzf import NzfRules, NzfYear, canonical, nzf_path, standard_need, tier_cost
 from .uncertainty import Estimate
 
 BASELINES = ("least_cost", "pay")
@@ -85,11 +85,34 @@ class Profile:
 @dataclass(frozen=True)
 class Scenario:
     eua: YearSeries = field(default_factory=lambda: YearSeries({2025: 75, 2030: 110, 2050: 150}))
-    nzf: str = "as_drafted"
+    nzf: str = "as_drafted"                  # IMO NZF scenario (decision 0027)
     view: str = "eu"                         # "eu" | "ww"
     baseline: str = "least_cost"             # "least_cost" | "pay"
     pool_price: float | None = None          # € / t CO2e; None = most likely market value
     bio_premium_usd: float | None = None     # $ / t biofuel above fossil; None = most likely
+    nzf_price_usd: float | None = None       # single-tier NZF price; None = most likely (see for_level)
+    nzf_start: int | None = None             # NZF first year; None = the scenario's most likely
+
+
+def for_level(scenario: Scenario, level: str, rules: Rules) -> Scenario:
+    """The scenario with the single-tier NZF price of the step 2 price level, unless one is set."""
+    if scenario.nzf_price_usd is not None:
+        return scenario
+    return replace(scenario, nzf_price_usd=rules.nzf.price_for_level(level))
+
+
+def price_standard(z: NzfYear, gfi: float, rules: Rules, premium_usd: float) -> NzfYear:
+    """IMO fuel standard (no remedial units): the cost of blending just enough of the market's biofuel
+    to bring `gfi` down to the target. The blend is costed at its premium only; its side effects on
+    the EU ETS and FuelEU are not credited (conservative)."""
+    if not z.applies or z.energy_mj <= 0:
+        return z
+    bio = rules.fuels[rules.markets.bio_fuel]
+    need = standard_need(gfi, z.base, bio.wtw(rules.nzf.gwp))
+    bio_t = need * z.energy_mj / (bio.lcv * 1e6)
+    usd = bio_t * premium_usd
+    return replace(z, gfi=gfi, tier1_t=0.0, tier2_t=0.0, surplus_t=0.0, bio_t=bio_t, cost_usd=usd,
+                   cost_eur=usd * rules.nzf.eur_per_usd)
 
 
 @dataclass(frozen=True)
@@ -148,7 +171,11 @@ def evaluate(profile: Profile, scenario: Scenario, years: range = YEARS, rules: 
 
     ets = cost_path(profile.ship, lambda y: state(y).ets_emissions, scenario.eua, years, rules.ets)
     fe = fueleu_path(profile.ship, lambda y: state(y).emissions, mix, years, rules.fueleu, rules.fuels)
-    nz = nzf_path(profile.ship, imo, mix, years, scenario.nzf, rules.nzf, rules.fuels, profile.domestic_only)
+    nz = nzf_path(profile.ship, imo, mix, years, canonical(scenario.nzf), rules.nzf, rules.fuels,
+                  profile.domestic_only, scenario.nzf_price_usd, scenario.nzf_start)
+    if rules.nzf.structure(scenario.nzf) == "standard":
+        premium = _premium_usd(scenario, rules)
+        nz = [price_standard(z, z.gfi, rules, premium) for z in nz]
     cii: list[CiiYear | None] = [None] * len(years)
     if profile.cii_type and profile.capacity > 0 and profile.distance_nm > 0:
         f = worldwide_factor(profile, scenario)
@@ -160,11 +187,16 @@ def evaluate(profile: Profile, scenario: Scenario, years: range = YEARS, rules: 
     return _least_cost(years, ets, fe, nz, cii, scenario, rules)
 
 
+def _premium_usd(scenario: Scenario, rules: Rules) -> float:
+    return scenario.bio_premium_usd if scenario.bio_premium_usd is not None else rules.markets.bio_premium.likely
+
+
 def _least_cost(years, ets, fe, nz, cii, scenario: Scenario, rules: Rules) -> list[YearResult]:
     fr, mk = rules.fueleu, rules.markets
     pool_price = scenario.pool_price if scenario.pool_price is not None else mk.pool_price.likely
-    premium_eur = (scenario.bio_premium_usd if scenario.bio_premium_usd is not None
-                   else mk.bio_premium.likely) * rules.nzf.eur_per_usd
+    premium_eur = _premium_usd(scenario, rules) * rules.nzf.eur_per_usd
+    standard = rules.nzf.structure(scenario.nzf) == "standard"
+    nz_prices = rules.nzf.prices(scenario.nzf, scenario.nzf_price_usd)
     bio = rules.fuels[mk.bio_fuel]
     i_bio_fe, i_bio_nzf = bio.wtw(fr.gwp), bio.wtw(rules.nzf.gwp)
     out, n = [], 0
@@ -186,9 +218,12 @@ def _least_cost(years, ets, fe, nz, cii, scenario: Scenario, rules: Rules) -> li
         if z.applies and z.energy_mj > 0:
             s_all = min(share * f.energy_mj / z.energy_mj, 1.0)
             gfi = (1 - s_all) * z.gfi + s_all * i_bio_nzf
-            t1, t2, sur, usd = tier_cost(gfi, z.energy_mj, z.base, z.direct, rules.nzf)
-            z_bio = replace(z, gfi=gfi, tier1_t=t1, tier2_t=t2, surplus_t=sur, cost_usd=usd,
-                            cost_eur=usd * rules.nzf.eur_per_usd)
+            if standard:
+                z_bio = price_standard(z, gfi, rules, _premium_usd(scenario, rules))
+            else:
+                t1, t2, sur, usd = tier_cost(gfi, z.energy_mj, z.base, z.direct, rules.nzf, nz_prices)
+                z_bio = replace(z, gfi=gfi, tier1_t=t1, tier2_t=t2, surplus_t=sur, cost_usd=usd,
+                                cost_eur=usd * rules.nzf.eur_per_usd)
         options["bio"] = (e_bio.cost + bio_t * premium_eur + z_bio.cost_eur, bio_t * premium_eur, e_bio, z_bio, share)
         route = min(options, key=lambda k: options[k][0])
         _, cost, e2, z2, s2 = options[route]

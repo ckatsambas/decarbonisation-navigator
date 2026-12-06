@@ -31,7 +31,7 @@ from ..measures import Measure, ShipModel, ship_path
 from ..models import YearSeries
 from ..regulation.eu_ets import cost_path
 from ..regulation.fueleu import fueleu_path
-from ..regulation.imo_nzf import SCENARIOS
+from ..regulation.imo_nzf import SCENARIOS, STRUCTURES, canonical
 from ..uncertainty import Estimate, Sampler
 from . import criteria as C
 
@@ -173,6 +173,9 @@ class Draws:
     pool: np.ndarray              # € per t CO2e
     premium: np.ndarray           # $ per t biofuel
     scenario: np.ndarray          # index into SCENARIOS
+    nzf_price: np.ndarray         # $ per t CO2e, single-tier NZF scenarios
+    nzf_start: np.ndarray         # uniform for the NZF first year within the scenario; NaN = most likely
+    surplus: np.ndarray           # $ per NZF surplus unit
     share: np.ndarray             # EU share (worldwide view)
     earnings: np.ndarray          # $ per day
     time_share: np.ndarray
@@ -186,11 +189,22 @@ class Draws:
         lvl = {"low": 0.0, "central": 0.5, "high": 1.0}[st.prices]
         mk = rules.markets
         share = model.profile.eu_share.share if model.profile.eu_share else 1.0
+        nz = rules.nzf
+        price = scenario.nzf_price_usd if scenario.nzf_price_usd is not None else nz.price_for_level(st.prices)
+        sid = canonical(scenario.nzf)
+        start = np.full(k, np.nan)
+        if scenario.nzf_start is not None:
+            spec = nz.spec(sid)
+            years = sorted(spec.start)
+            if scenario.nzf_start in years:      # the uniform that lands on the chosen year
+                tot = sum(spec.start.values()) or 1.0
+                start[:] = sum(spec.start[y] for y in years if y < scenario.nzf_start) / tot
         return cls(k, {a: one * 0.5 for a in keys}, {a: one * 0.5 for a in keys}, {a: one * 0.5 for a in keys},
                    one * lvl, one * lvl, one * lvl, one * 0.5,
                    one * (scenario.pool_price if scenario.pool_price is not None else mk.pool_price.likely),
                    one * (scenario.bio_premium_usd if scenario.bio_premium_usd is not None else mk.bio_premium.likely),
-                   (one * SCENARIOS.index(scenario.nzf)).astype(int), one * share,
+                   (one * SCENARIOS.index(sid)).astype(int), one * price, start, one * nz.surplus_range.likely,
+                   one * share,
                    one * prices.earnings(model.cls.type), one * prices.time_cost_share["likely"], one * st.rate)
 
     @classmethod
@@ -198,7 +212,7 @@ class Draws:
                nzf_prob: dict[str, float] | None = None, seed: int = 20261204, uncertain_inputs: bool = True) -> Draws:
         s = Sampler(n, seed)
         mk = rules.markets
-        prob = nzf_prob or mk.nzf_probability
+        prob = rules.nzf.gate({canonical(k): v for k, v in (nzf_prob or mk.nzf_probability).items()})
         p = np.array([prob.get(x, 0.0) for x in SCENARIOS], float)
         p = p / p.sum()
         if not uncertain_inputs:
@@ -213,7 +227,8 @@ class Draws:
                    {a: s.uniform(f"offhire:{a}") for a in keys},
                    s.draw("price_fossil", PERT01), s.draw("price_alt", PERT01), s.draw("price_elec", PERT01),
                    s.draw("price_eua", PERT01), s.draw("pool_price", mk.pool_price), s.draw("bio_premium", mk.bio_premium),
-                   sc, np.clip(share, 0.01, 1.0),
+                   sc, s.draw("nzf_price", rules.nzf.single_price), s.uniform("nzf_start"),
+                   s.draw("nzf_surplus", rules.nzf.surplus_range), np.clip(share, 0.01, 1.0),
                    s.draw("earnings", Estimate(earn["low"], earn["likely"], earn["high"])),
                    s.draw("time_share", Estimate(ts["low"], ts["likely"], ts["high"])),
                    s.draw("discount", Estimate(dr["low"], dr["likely"], dr["high"])))
@@ -224,14 +239,19 @@ def _level(lo: np.ndarray | float, c: np.ndarray | float, hi: np.ndarray | float
     return np.where(u <= 0.5, lo + (c - lo) * 2 * u, c + (hi - c) * (2 * u - 1))
 
 
-def _tier(gfi, energy, base, direct, nz) -> np.ndarray:
-    """Vectorised imo_nzf.tier_cost (USD); base/direct NaN = NZF not applying."""
+def _tier(gfi, energy, base, direct, p1, p2, surplus) -> np.ndarray:
+    """Vectorised imo_nzf.tier_cost (USD) with per-draw prices; base/direct NaN = NZF not applying."""
     t2 = np.where(gfi > base, (gfi - base) * energy / 1e6, 0.0)
     t1 = np.where(gfi > base, (base - direct) * energy / 1e6,
                   np.where(gfi > direct, (gfi - direct) * energy / 1e6, 0.0))
     sur = np.where(gfi <= direct, (direct - gfi) * energy / 1e6, 0.0)
-    usd = t1 * nz.tier1_usd + t2 * nz.tier2_usd - sur * nz.surplus_usd
+    usd = t1 * p1 + t2 * p2 - sur * surplus
     return np.where(np.isnan(base), 0.0, usd)
+
+
+def _col(a: np.ndarray, like: np.ndarray) -> np.ndarray:
+    """Per-draw values (K,) shaped to broadcast against `like` (K,) or (K, Y)."""
+    return a.reshape(a.shape + (1,) * (like.ndim - 1))
 
 
 # ------------------------------------------------------------------ vectorised regimes
@@ -263,12 +283,24 @@ class Simulator:
         nz = self.rules.nzf
         tgt = np.full((len(SCENARIOS), len(self.years), 2), np.nan)
         applies = nz.in_scope(model.profile.ship) and not model.profile.domestic_only
+        self.kind = np.array([STRUCTURES.index(nz.spec(s).structure) for s in SCENARIOS])
+        # first-year tables: sorted years, cumulative probability, most likely year (inf = never)
+        self._starts = []
         for si, s in enumerate(SCENARIOS):
+            spec = nz.spec(s)
+            yrs = sorted(spec.start)
+            tot = sum(spec.start.values()) or 1.0
+            cum = np.cumsum([spec.start[y] / tot for y in yrs]) if yrs else np.array([])
+            likely = spec.likely_start
+            self._starts.append((np.array(yrs, float), cum, np.inf if likely is None else float(likely)))
+            first = min(yrs) if yrs else None
             for yi, y in enumerate(self.years):
-                t = nz.targets(int(y), s)
+                t = nz.targets(int(y), s, first)
                 if t is not None and applies:
                     tgt[si, yi] = t
         self.targets = tgt
+        bio = self.rules.fuels[self.rules.markets.bio_fuel]
+        self._bio_nzf, self._bio_lcv = bio.wtw(nz.gwp), bio.lcv
         mk = self.rules.markets
         self.eua = {k: YearSeries(v) for k, v in mk.eua_paths.items()}
         self.base_wtw = float(self.base.wtw[0])
@@ -286,10 +318,11 @@ class Simulator:
         eua = np.stack([_level(self.eua["low"].at(int(y)), self.eua["central"].at(int(y)), self.eua["high"].at(int(y)),
                                d.eua) for y in self.years], axis=1)
         ets = ph["allowances"] * eua
-        base = self.targets[d.scenario, :, 0]                 # (K, Y)
-        direct = self.targets[d.scenario, :, 1]
+        late = self.years[None, :] < self.start_year(d)[:, None]
+        base = np.where(late, np.nan, self.targets[d.scenario, :, 0])     # (K, Y)
+        direct = np.where(late, np.nan, self.targets[d.scenario, :, 1])
         z_energy = ph["nzf_energy"] * ww_scale[:, None]
-        z_usd = _tier(ph["nzf_gfi"], z_energy, base, direct, nz)
+        z_usd = self._nzf_usd(ph["nzf_gfi"], z_energy, base, direct, d)
         z_eur = z_usd * nz.eur_per_usd
         if self.scenario.baseline == "pay":
             out = np.zeros((K, Y))
@@ -323,7 +356,7 @@ class Simulator:
             ze = z_energy[:, yi]
             s_all = np.where(ze > 0, np.minimum(share * e / np.where(ze > 0, ze, 1), 1.0), 0.0)
             gfi_b = (1 - s_all) * ph["nzf_gfi"][:, yi] + s_all * i_bio_nzf
-            z_bio = _tier(gfi_b, ze, base[:, yi], direct[:, yi], nz) * nz.eur_per_usd
+            z_bio = self._nzf_usd(gfi_b, ze, base[:, yi], direct[:, yi], d) * nz.eur_per_usd
             z_bio = np.where(ze > 0, z_bio, z_eur[:, yi])
             biop = ets[:, yi] * (1 - share) + bio_t * premium_eur + z_bio
             choice = np.argmin(np.stack([pay, pool, biop]), axis=0)
@@ -331,6 +364,34 @@ class Simulator:
             out[:, yi] = np.where(active, best, ets[:, yi] + z_eur[:, yi])
             n = np.where(active & (choice == 0), n + 1, 0)
         return out
+
+    def start_year(self, d: Draws) -> np.ndarray:
+        """NZF first year per draw (inf where the drawn scenario never applies)."""
+        out = np.full(d.k, np.inf)
+        for si, (yrs, cum, likely) in enumerate(self._starts):
+            m = d.scenario == si
+            if not m.any() or not len(yrs):
+                continue
+            u = d.nzf_start[m]
+            idx = np.searchsorted(cum, np.nan_to_num(u, nan=0.0), side="right").clip(0, len(yrs) - 1)
+            out[m] = np.where(np.isnan(u), likely, yrs[idx])
+        return out
+
+    def _nzf_usd(self, gfi, energy, base, direct, d: Draws) -> np.ndarray:
+        """NZF cost in USD for each draw's scenario: two tiers, one tier at the drawn price, or the
+        biofuel blend a fuel standard requires (same as engine.compliance.price_standard)."""
+        nz = self.rules.nzf
+        kind = _col(self.kind[d.scenario], gfi)
+        price = _col(d.nzf_price, gfi)
+        p1 = np.where(kind == 0, nz.tier1_usd, price)
+        p2 = np.where(kind == 0, nz.tier2_usd, price)
+        tiers = _tier(gfi, energy, base, direct, p1, p2, _col(d.surplus, gfi))
+        gap = gfi - self._bio_nzf
+        need = np.where(gfi > base, np.where(gap > 0, np.minimum((gfi - base) / np.where(gap > 0, gap, 1), 1.0), 1.0),
+                        0.0)
+        std = need * energy / (self._bio_lcv * 1e6) * _col(d.premium, gfi)
+        usd = np.where(kind == 2, std, tiers)
+        return np.where(np.isnan(base), 0.0, usd)
 
     def base_target(self, yi: int) -> float:
         return float(self.base.fe_target[yi])
@@ -459,7 +520,7 @@ def run(sim: Simulator, include_do_nothing: bool = True, center_weights: np.ndar
     vals = {k: np.zeros((n, A)) for k in C.KEYS}
     lib = {a: sim.alts[a] for a in keys}
     as_drafted = np.full(n, SCENARIOS.index("as_drafted"))
-    not_adopted = np.full(n, SCENARIOS.index("not_adopted"))
+    not_adopted = np.full(n, SCENARIOS.index("none"))
     fan = min(n, FAN_PATHS)
     years = np.arange(sim.st.start, sim.st.end + 1)
     disc = (1 + d.rate[:fan, None]) ** (years[None, :] - 2026)

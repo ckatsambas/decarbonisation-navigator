@@ -262,7 +262,7 @@ pos = pv.position_step
 r.mark("flow")
 r.click(pos.price.buttons["high"], pause=1.6)
 r.click(pos.price.buttons["central"], pause=1.6)
-r.click(pos.nzf.buttons["delayed"], pause=1.6)
+r.click(pos.nzf.buttons["single_tier"], pause=1.6)
 r.click(pos.nzf.buttons["as_drafted"], pause=1.6)
 r.mark("flow_end")
 r.click(pos.advanced.toggle, pause=1.0)

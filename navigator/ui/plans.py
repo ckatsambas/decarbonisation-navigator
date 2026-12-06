@@ -19,6 +19,7 @@ from PySide6.QtWidgets import (
 
 from ..engine import optimise as O
 from ..engine.plan import Plan
+from ..engine.regulation.imo_nzf import SCENARIOS, canonical
 from ..i18n import eur_short, language, num, pick, tr
 from . import theme
 from .charts import AnimatedChart, Morph, money_tick, nice_range, with_alpha
@@ -232,7 +233,7 @@ class FuturesGrid(QWidget):
             if it.widget():
                 it.widget().deleteLater()
         markets = ["low", "central", "high"]
-        outcomes = sorted({b.nzf for b in ad.branches}, key=lambda z: ["as_drafted", "delayed", "not_adopted"].index(z))
+        outcomes = sorted({b.nzf for b in ad.branches}, key=lambda z: SCENARIOS.index(canonical(z)))
         for j, z in enumerate(outcomes, start=1):
             self.grid.addWidget(label(tr(f"nzf.short.{z}"), "Faint"), 0, j, Qt.AlignmentFlag.AlignCenter)
         npvs = [b.npv for b in ad.branches]
